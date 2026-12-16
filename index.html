@@ -36,10 +36,11 @@ svg.f{fill:currentColor;stroke:none}
 
 <style>
 header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;padding:1.6rem 1.8rem .4rem}
-#clock{font-weight:800;font-size:4.4rem;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#clock{font-weight:800;font-size:4.4rem;line-height:.95;letter-spacing:-.03em;font-variant-numeric:tabular-nums;color:transparent;background:linear-gradient(180deg,rgba(255,255,255,.62) 0%,rgba(255,255,255,.2) 46%,rgba(255,255,255,.07) 54%,rgba(255,255,255,.32) 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-stroke:max(1px,.02em) rgba(255,255,255,.72);filter:drop-shadow(0 1px 0 rgba(255,255,255,.25)) drop-shadow(0 .4rem 1.2rem rgba(0,0,0,.28))}
 #date{color:var(--mute);font-size:1.05rem;margin-top:.35rem}
 .hbtns{display:flex;gap:.5rem;align-items:center;margin-top:.45rem}
-.hbtns button{width:2.9rem;height:2.9rem;background:rgba(255,255,255,.08)}
+.glass,.hbtns button:not(#modeChip){background:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 0 0 1px rgba(255,255,255,.2),0 .4rem 1.2rem rgba(0,0,0,.16)}
+.hbtns button{width:2.9rem;height:2.9rem}
 #modeChip{width:auto;padding:0 1rem;font-size:.85rem;font-weight:600;background:var(--acc);color:#120c08}
 </style>
 <header>
@@ -107,12 +108,13 @@ input[type=range]::-moz-range-thumb{width:1.3rem;height:1.3rem;border:0;border-r
 </section>
 
 <style>
-.panel{min-height:45dvh;background:rgba(0,0,0,.28);border-top:1px solid var(--line);border-radius:1.6rem 1.6rem 0 0;display:grid;grid-template-rows:auto 1fr;align-content:start;backdrop-filter:blur(20px)}
+.panel{min-height:45dvh;background:rgba(0,0,0,.18);border-top:1px solid var(--line);border-radius:1.6rem 1.6rem 0 0;display:grid;grid-template-rows:auto 1fr;align-content:start;backdrop-filter:blur(20px)}
 .tabs{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:1rem 1.4rem .6rem}
-#reshuf{margin-inline-start:auto;display:flex;gap:.5rem;align-items:center;padding:.6rem 1.1rem;font-weight:600;font-size:.95rem;color:var(--ink);background:rgba(255,255,255,.1);min-height:2.75rem}
+#reshuf{margin-inline-start:auto;display:flex;gap:.5rem;align-items:center;padding:.6rem 1.1rem;font-weight:600;font-size:.95rem;color:var(--ink);min-height:2.75rem}
 #reshuf svg{width:1.3rem;height:1.3rem}
-.tabs button{padding:.6rem 1.2rem;font-weight:600;font-size:1rem;color:var(--mute);min-height:2.75rem}
-.tabs button[aria-selected=true]{background:var(--ink);color:#120c08}
+.seg{display:flex;gap:.25rem;padding:.3rem;border-radius:999px}
+.seg button{padding:.6rem 1.2rem;font-weight:600;font-size:1rem;color:rgba(246,242,236,.72);min-height:2.75rem;transition:background .25s,box-shadow .25s}
+.seg button[aria-selected=true]{background:rgba(255,255,255,.22);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),inset 0 -1px 0 rgba(255,255,255,.1),0 0 0 1px rgba(255,255,255,.14)}
 #list{padding:.2rem 1.4rem 2.4rem}
 .row{display:grid;grid-template-columns:3.4rem minmax(0,1fr) auto;gap:1rem;place-items:center start;padding:.55rem .4rem;border-radius:.7rem;width:100%;text-align:start}
 .row:active{background:rgba(255,255,255,.08)}
@@ -133,11 +135,13 @@ input[type=range]::-moz-range-thumb{width:1.3rem;height:1.3rem;border:0;border-r
 .more{margin:1rem auto 0}
 </style>
 <section class="panel">
-  <div class="tabs" role="tablist">
+  <div class="tabs">
+   <div class="seg glass" role="tablist">
     <button role="tab" data-tab="queue" aria-selected="true">Als Nächstes</button>
     <button role="tab" data-tab="playlists" aria-selected="false">Playlists</button>
     <button role="tab" data-tab="recent" aria-selected="false">Zuletzt gehört</button>
-    <button id="reshuf" aria-label="Als Nächstes neu mischen"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14.2 10.2C15.3 8.4 16.5 7 18 7h2M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Neu mischen</button>
+   </div>
+    <button id="reshuf" class="glass" aria-label="Als Nächstes neu mischen"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14.2 10.2C15.3 8.4 16.5 7 18 7h2M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Neu mischen</button>
   </div>
   <div id="list"></div>
 </section>
