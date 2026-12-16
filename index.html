@@ -108,7 +108,9 @@ input[type=range]::-moz-range-thumb{width:1.3rem;height:1.3rem;border:0;border-r
 
 <style>
 .panel{min-height:45dvh;background:rgba(0,0,0,.28);border-top:1px solid var(--line);border-radius:1.6rem 1.6rem 0 0;display:grid;grid-template-rows:auto 1fr;align-content:start;backdrop-filter:blur(20px)}
-.tabs{display:flex;gap:.4rem;padding:1rem 1.4rem .6rem}
+.tabs{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;padding:1rem 1.4rem .6rem}
+#reshuf{margin-inline-start:auto;display:flex;gap:.5rem;align-items:center;padding:.6rem 1.1rem;font-weight:600;font-size:.95rem;color:var(--ink);background:rgba(255,255,255,.1);min-height:2.75rem}
+#reshuf svg{width:1.3rem;height:1.3rem}
 .tabs button{padding:.6rem 1.2rem;font-weight:600;font-size:1rem;color:var(--mute);min-height:2.75rem}
 .tabs button[aria-selected=true]{background:var(--ink);color:#120c08}
 #list{padding:.2rem 1.4rem 2.4rem}
@@ -122,12 +124,20 @@ input[type=range]::-moz-range-thumb{width:1.3rem;height:1.3rem;border:0;border-r
 .card{display:block;text-align:start;border-radius:.8rem;padding:0}
 .card .thumb{width:100%;height:auto;aspect-ratio:1;border-radius:.7rem;margin-bottom:.5rem}
 .empty{color:var(--mute);padding:1.5rem .4rem}
+.back{display:inline-flex;gap:.4rem;padding:.6rem 1rem .6rem .6rem;font-weight:600;color:var(--mute);min-height:2.75rem}
+.plinfo{display:grid;grid-template-columns:9rem minmax(0,1fr);gap:1.2rem;align-items:end;padding:.6rem .4rem 1.2rem}
+.plinfo .thumb{width:9rem;height:9rem;border-radius:.7rem;box-shadow:0 1rem 2rem rgba(0,0,0,.4)}
+.plname{font-weight:800;font-size:1.8rem;line-height:1.1;letter-spacing:-.01em;margin-bottom:.3rem;overflow-wrap:anywhere}
+.plinfo .btns{margin-top:.9rem}
+.row.cur .rt{color:var(--acc)}
+.more{margin:1rem auto 0}
 </style>
 <section class="panel">
   <div class="tabs" role="tablist">
     <button role="tab" data-tab="queue" aria-selected="true">Als Nächstes</button>
     <button role="tab" data-tab="playlists" aria-selected="false">Playlists</button>
     <button role="tab" data-tab="recent" aria-selected="false">Zuletzt gehört</button>
+    <button id="reshuf" aria-label="Als Nächstes neu mischen"><svg class="i" viewBox="0 0 24 24"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3.2M14.2 10.2C15.3 8.4 16.5 7 18 7h2M18 4l3 3-3 3M18 14l3 3-3 3"/></svg>Neu mischen</button>
   </div>
   <div id="list"></div>
 </section>
@@ -224,11 +234,24 @@ const Real={
   shuffle:b=>api('/me/player/shuffle?state='+b,{method:'PUT'}),
   repeat:m=>api('/me/player/repeat?state='+m,{method:'PUT'}),
   async queue(){return((await api('/me/player/queue'))?.queue||[]).slice(0,30).map(simp).filter(Boolean)},
-  async playlists(){return((await api('/me/playlists?limit=50'))?.items||[]).filter(Boolean).map(p=>({uri:p.uri,name:p.name,sub:p.owner?.display_name||'',art:p.images?.[0]?.url}))},
+  async playlists(){return((await api('/me/playlists?limit=50'))?.items||[]).filter(Boolean).map(p=>({id:p.id,uri:p.uri,name:p.name,sub:p.owner?.display_name||'',art:p.images?.[0]?.url,total:(p.items||p.tracks)?.total}))},
+  async playlistItems(id,off=0){const j=await api(`/playlists/${encodeURIComponent(id)}/items?limit=100&offset=${off}&additional_types=track,episode`);
+    return{items:(j?.items||[]).map(x=>simp(x.item||x.track)).filter(t=>t&&t.uri&&!t.uri.startsWith('spotify:local')),next:!!j?.next,total:j?.total||0}},
   async recent(){const j=await api('/me/player/recently-played?limit=40'),seen=new Set();return(j?.items||[]).map(x=>simp(x.track)).filter(t=>t&&!seen.has(t.uri)&&seen.add(t.uri))},
   async devices(){return(await api('/me/player/devices'))?.devices||[]},
   transfer:id=>api('/me/player',{method:'PUT',body:{device_ids:[id],play:true}}),
   playCtx:uri=>api('/me/player/play',{method:'PUT',body:{context_uri:uri}}),
+  playCtxAt:(ctx,uri)=>api('/me/player/play',{method:'PUT',body:{context_uri:ctx,offset:{uri}}}),
+  // „Als Nächstes“ neu mischen: Zufall an und die laufende Playlist/das Album ab dem aktuellen Song
+  // an derselben Stelle neu starten – Spotify würfelt dabei eine neue Reihenfolge.
+  async reshuffle(){
+    const st=S.st;
+    await api('/me/player/shuffle?state=true',{method:'PUT'});
+    if(st&&!st.idle&&st.ctx&&/^spotify:(playlist|album):/.test(st.ctx))
+      return api('/me/player/play',{method:'PUT',body:{context_uri:st.ctx,offset:{uri:st.uri},position_ms:Math.round(pos())}});
+    await api('/me/player/shuffle?state=false',{method:'PUT'});
+    return api('/me/player/shuffle?state=true',{method:'PUT'});
+  },
   playUri:uri=>api('/me/player/play',{method:'PUT',body:{uris:[uri]}}),
   // Song aus „Als Nächstes“: wenn möglich in der laufenden Playlist/dem Album an diese Stelle springen,
   // damit es danach normal weitergeht; sonst nur diesen Song spielen.
@@ -284,6 +307,7 @@ function render(){
   }
   $('#title').textContent=st.name;$('#artist').textContent=st.artists;$('#album').textContent=st.album;
   if(st.id!==S.lastId){S.lastId=st.id;setArt(st.art);if(S.tab==='queue')loadTab()}
+  markCur();
   $('#playIco').innerHTML=st.playing?ICO.pause:ICO.play;
   $('#shufBtn').classList.toggle('on',!!st.shuffle);
   $('#repBtn').classList.toggle('on',st.repeat&&st.repeat!=='off');$('#rep1').hidden=st.repeat!=='track';
@@ -321,23 +345,62 @@ async function act(fn,optimistic){
 
 /* ---------- Listen ---------- */
 const thumb=u=>u?`<img class="thumb" src="${esc(u)}" alt="" loading="lazy">`:'<div class="thumb"></div>';
+const trackRow=(t,attr)=>`<button class="row${t.uri===S.st?.uri?' cur':''}" ${attr}="${esc(t.uri)}">${thumb(t.art)}<div><div class="rt">${esc(t.name)}</div><div class="rs">${esc(t.sub)}</div></div><span class="rd">${fmt(t.dur)}</span></button>`;
+function markCur(){document.querySelectorAll('#list .row').forEach(r=>{r.style.opacity='';r.classList.toggle('cur',!!S.st&&(r.dataset.pt||r.dataset.uri||r.dataset.q)===S.st.uri)})}
 async function loadTab(){
-  const el=$('#list'),tab=S.tab;if(!S.b){el.innerHTML='<div class="empty">Verbinde Spotify, um deine Musik hier zu sehen.</div>';return}
+  const el=$('#list'),tab=S.tab;$('#reshuf').hidden=tab!=='queue'||!S.b;
+  if(!S.b){el.innerHTML='<div class="empty">Verbinde Spotify, um deine Musik hier zu sehen.</div>';return}
+  if(tab==='playlists'&&S.pl)return renderPl();
   try{
-    const items=await S.b[tab]();if(tab!==S.tab)return;
+    const items=await S.b[tab]();if(tab!==S.tab||(tab==='playlists'&&S.pl))return;
+    if(tab==='playlists')S.pls=items;
     if(!items.length){el.innerHTML=`<div class="empty">${tab==='queue'?'Die Warteschlange ist leer.':'Hier ist noch nichts.'}</div>`;return}
-    el.innerHTML=(tab==='playlists'
-      ?'<div class="grid">'+items.map(p=>`<button class="card" data-ctx="${esc(p.uri)}">${thumb(p.art)}<div class="rt">${esc(p.name)}</div><div class="rs">${esc(p.sub)}</div></button>`).join('')+'</div>'
-      :items.map(t=>`<button class="row" ${tab==='recent'?`data-uri="${esc(t.uri)}"`:`data-q="${esc(t.uri)}"`}>${thumb(t.art)}<div><div class="rt">${esc(t.name)}</div><div class="rs">${esc(t.sub)}</div></div><span class="rd">${fmt(t.dur)}</span></button>`).join(''))
-      ;
+    el.innerHTML=tab==='playlists'
+      ?'<div class="grid">'+items.map((p,k)=>`<button class="card" data-pl="${k}">${thumb(p.art)}<div class="rt">${esc(p.name)}</div><div class="rs">${esc(p.sub)}</div></button>`).join('')+'</div>'
+      :items.map(t=>trackRow(t,tab==='recent'?'data-uri':'data-q')).join('');
   }catch(e){el.innerHTML='<div class="empty">Konnte nicht geladen werden.</div>';fail(e,true)}
 }
+/* Playlist-Ansicht */
+async function openPl(p){
+  S.pl={...p,items:[],next:false,loading:true};renderPl();
+  const panel=$('.panel');if(panel.getBoundingClientRect().top<0)panel.scrollIntoView();
+  await morePl();
+}
+async function morePl(){
+  const pl=S.pl;if(!pl)return;pl.loading=true;renderPl();
+  try{const r=await S.b.playlistItems(pl.id,pl.items.length);if(S.pl!==pl)return;
+    pl.items=pl.items.concat(r.items);pl.next=r.next;pl.total=r.total||pl.total}
+  catch(e){fail(e)}
+  pl.loading=false;if(S.pl===pl)renderPl();
+}
+function renderPl(){
+  const pl=S.pl,el=$('#list');if(!pl||S.tab!=='playlists')return;
+  el.innerHTML=`<button class="back" data-plback>‹ Alle Playlists</button>
+    <div class="plinfo">${thumb(pl.art)}<div><div class="plname">${esc(pl.name)}</div><div class="rs">${esc(pl.sub)}${pl.total!=null?' · '+esc(pl.total)+' Songs':''}</div>
+    <div class="btns"><button class="btn" data-plplay>Abspielen</button><button class="btn ghost" data-plshuf>Zufällig</button></div></div></div>`
+    +pl.items.map(t=>trackRow(t,'data-pt')).join('')
+    +(pl.loading?'<div class="empty">Lädt …</div>':'')
+    +(!pl.loading&&!pl.items.length?'<div class="empty">Diese Playlist ist leer oder kann nicht geladen werden.</div>':'')
+    +(pl.next&&!pl.loading?'<div class="btns"><button class="btn ghost more" data-plmore>Weitere Songs laden</button></div>':'');
+}
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
-  S.tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));$('#list').scrollTop=0;loadTab()}));
+  if(b.dataset.tab==='playlists'&&S.tab==='playlists')S.pl=null;
+  S.tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));loadTab()}));
 $('#list').addEventListener('click',e=>{
-  const c=e.target.closest('[data-ctx]'),u=e.target.closest('[data-uri]'),q=e.target.closest('[data-q]');
-  if(c)act(()=>S.b.playCtx(c.dataset.ctx));else if(u)act(()=>S.b.playUri(u.dataset.uri));
-  else if(q){q.style.opacity=.5;act(()=>S.b.playFromQueue(q.dataset.q))}
+  const g=k=>e.target.closest('['+k+']');let x;
+  if(x=g('data-pl'))openPl(S.pls[+x.dataset.pl]);
+  else if(g('data-plback')){S.pl=null;loadTab()}
+  else if(g('data-plplay'))act(()=>S.b.playCtx(S.pl.uri));
+  else if(g('data-plshuf'))act(async()=>{await S.b.shuffle(true);await S.b.playCtx(S.pl.uri)});
+  else if(g('data-plmore'))morePl();
+  else if(x=g('data-pt')){x.style.opacity=.5;act(()=>S.b.playCtxAt(S.pl.uri,x.dataset.pt))}
+  else if(x=g('data-uri'))act(()=>S.b.playUri(x.dataset.uri));
+  else if(x=g('data-q')){x.style.opacity=.5;act(()=>S.b.playFromQueue(x.dataset.q))}
+});
+$('#reshuf').addEventListener('click',async()=>{
+  toast('Mische neu …');
+  await act(()=>S.b.reshuffle(),st=>st.shuffle=true);
+  setTimeout(loadTab,1200);
 });
 
 /* ---------- Steuerung ---------- */
