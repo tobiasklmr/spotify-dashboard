@@ -41,7 +41,8 @@ header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem;
   <div><div id="clock">--:--</div><div id="date"></div></div>
   <div class="hbtns">
     <button id="modeChip" hidden>Spotify verbinden</button>
-    <button id="devBtn" aria-label="Wiedergabegerät wählen"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h0"/></svg></button>
+    <button id="reloadBtn" aria-label="Neu laden"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+    <button id="devBtn"aria-label="Wiedergabegerät wählen"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h0"/></svg></button>
     <button id="fsBtn" aria-label="Vollbild"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <button id="setBtn" aria-label="Einstellungen"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></button>
   </div>
@@ -369,6 +370,12 @@ function startReal(){S.b=Real;S.lastId=null;$('#modeChip').hidden=true;poll();lo
 /* ---------- Toast, Vollbild, Bildschirm wach halten ---------- */
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3200)}
 $('#fsBtn').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){toast('Vollbild ist hier nicht erlaubt')}});
+$('#reloadBtn').addEventListener('click',async()=>{
+  toast('Lade neu …');
+  // Neueste Version an GitHubs Zwischenspeicher vorbei holen, dann neu starten
+  try{await fetch(REDIRECT,{cache:'reload'});const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(e){}
+  location.reload();
+});
 let wl=null;async function wake(){try{if(!wl&&navigator.wakeLock){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>wl=null)}}catch(e){}}
 document.addEventListener('pointerdown',wake);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();poll()}});
