@@ -214,7 +214,7 @@ const simp=t=>t?({uri:t.uri,name:t.name,sub:t.artists?t.artists.map(a=>a.name).j
 const Real={
   async state(){const p=await api('/me/player?additional_types=episode');
     if(!p||!p.item)return{idle:true,device:p?.device};const it=p.item;
-    return{id:it.id||it.uri,uri:it.uri,name:it.name,artists:it.artists?it.artists.map(a=>a.name).join(', '):(it.show?.name||''),album:it.album?.name||it.show?.name||'',art:imgs(it)[0]?.url,dur:it.duration_ms,pos:p.progress_ms,playing:p.is_playing,shuffle:p.shuffle_state,repeat:p.repeat_state,device:p.device}},
+    return{id:it.id||it.uri,uri:it.uri,name:it.name,artists:it.artists?it.artists.map(a=>a.name).join(', '):(it.show?.name||''),album:it.album?.name||it.show?.name||'',art:imgs(it)[0]?.url,dur:it.duration_ms,pos:p.progress_ms,playing:p.is_playing,shuffle:p.shuffle_state,repeat:p.repeat_state,device:p.device,ctx:p.context?.uri||null}},
   play:()=>api('/me/player/play',{method:'PUT'}),
   pause:()=>api('/me/player/pause',{method:'PUT'}),
   next:()=>api('/me/player/next',{method:'POST'}),
@@ -229,7 +229,17 @@ const Real={
   async devices(){return(await api('/me/player/devices'))?.devices||[]},
   transfer:id=>api('/me/player',{method:'PUT',body:{device_ids:[id],play:true}}),
   playCtx:uri=>api('/me/player/play',{method:'PUT',body:{context_uri:uri}}),
-  playUri:uri=>api('/me/player/play',{method:'PUT',body:{uris:[uri]}})
+  playUri:uri=>api('/me/player/play',{method:'PUT',body:{uris:[uri]}}),
+  // Song aus „Als Nächstes“: wenn möglich in der laufenden Playlist/dem Album an diese Stelle springen,
+  // damit es danach normal weitergeht; sonst nur diesen Song spielen.
+  async playFromQueue(uri){
+    const c=S.st?.ctx;
+    if(c&&/^spotify:(playlist|album):/.test(c)){
+      try{return await api('/me/player/play',{method:'PUT',body:{context_uri:c,offset:{uri}}})}
+      catch(e){if(e.message==='nodevice')throw e}
+    }
+    return api('/me/player/play',{method:'PUT',body:{uris:[uri]}});
+  }
 };
 
 /* ---------- Farben aus dem Cover ---------- */
@@ -318,15 +328,16 @@ async function loadTab(){
     if(!items.length){el.innerHTML=`<div class="empty">${tab==='queue'?'Die Warteschlange ist leer.':'Hier ist noch nichts.'}</div>`;return}
     el.innerHTML=(tab==='playlists'
       ?'<div class="grid">'+items.map(p=>`<button class="card" data-ctx="${esc(p.uri)}">${thumb(p.art)}<div class="rt">${esc(p.name)}</div><div class="rs">${esc(p.sub)}</div></button>`).join('')+'</div>'
-      :items.map(t=>`<button class="row" ${tab==='recent'?`data-uri="${esc(t.uri)}"`:''}>${thumb(t.art)}<div><div class="rt">${esc(t.name)}</div><div class="rs">${esc(t.sub)}</div></div><span class="rd">${fmt(t.dur)}</span></button>`).join(''))
+      :items.map(t=>`<button class="row" ${tab==='recent'?`data-uri="${esc(t.uri)}"`:`data-q="${esc(t.uri)}"`}>${thumb(t.art)}<div><div class="rt">${esc(t.name)}</div><div class="rs">${esc(t.sub)}</div></div><span class="rd">${fmt(t.dur)}</span></button>`).join(''))
       ;
   }catch(e){el.innerHTML='<div class="empty">Konnte nicht geladen werden.</div>';fail(e,true)}
 }
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
   S.tab=b.dataset.tab;document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));$('#list').scrollTop=0;loadTab()}));
 $('#list').addEventListener('click',e=>{
-  const c=e.target.closest('[data-ctx]'),u=e.target.closest('[data-uri]');
+  const c=e.target.closest('[data-ctx]'),u=e.target.closest('[data-uri]'),q=e.target.closest('[data-q]');
   if(c)act(()=>S.b.playCtx(c.dataset.ctx));else if(u)act(()=>S.b.playUri(u.dataset.uri));
+  else if(q){q.style.opacity=.5;act(()=>S.b.playFromQueue(q.dataset.q))}
 });
 
 /* ---------- Steuerung ---------- */
