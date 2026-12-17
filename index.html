@@ -74,6 +74,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
   <div class="hbtns">
     <div id="net" class="glass" hidden>Offline</div>
     <button id="modeChip" hidden>Spotify verbinden</button>
+    <button id="eggBtn" class="glass" aria-label="Easter Eggs"><svg class="i" viewBox="0 0 24 24"><path d="M12 3c3.6 0 6.5 5.6 6.5 10a6.5 6.5 0 0 1-13 0C5.5 8.6 8.4 3 12 3z"/><path d="M5.7 12.5l2.5-2 2.5 2 2.6-2 2.5 2 2.4-1.9"/></svg></button>
     <button id="reloadBtn" class="glass" aria-label="Neu laden"><svg class="i" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
     <button id="devBtn" class="glass" aria-label="Wiedergabegerät wählen"><svg class="i" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><circle cx="12" cy="14" r="3"/><path d="M12 7h0"/></svg></button>
     <button id="fsBtn" class="glass" aria-label="Vollbild"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
@@ -271,11 +272,17 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
   <div class="btns"><button class="btn ghost" id="closeDev">Schließen</button></div>
 </div></div>
 
+<div class="sheet" id="eggSheet" hidden><div>
+  <h2>Easter Eggs</h2>
+  <div style="display:grid;gap:.6rem"><button class="dev" id="eggMario"><span>Super Mario</span><small>10 Sekunden gepiepst</small></button></div>
+  <div class="btns"><button class="btn ghost" id="closeEgg">Schließen</button></div>
+</div></div>
+
 <div id="toast" class="glass" role="status"></div>
 
 <script>
 {
-const VERSION='2.12 · 17.12.2026';
+const VERSION='2.13 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -1194,6 +1201,27 @@ addEventListener('keydown',e=>{
   SCAN.b.push({key:e.key,code:e.code,shift:e.shiftKey,t:e.timeStamp,el,val:el?.value});
   if(!el&&SCAN.b.length>2){e.preventDefault();e.stopPropagation()}
   clearTimeout(SCAN.timer);SCAN.timer=setTimeout(scanEnd,450)},true);
+
+/* ---------- Easter Eggs ----------
+   Der Scanner lässt sich als Tastatur nicht zum Piepen bringen, darum piepst die App selbst im Klang eines Scanners */
+const Egg={ctx:null,t:0,LOUD:.04, // Lautstärke 0–1
+  // [Note, Länge] in Achteln; Note als Halbton-Abstand zu A4, null = Pause
+  MARIO:[[7,1],[7,2],[7,2],[3,1],[7,2],[10,4],[-2,4], [3,3],[-2,3],[-5,3],[0,2],[2,2],[1,1],[0,2],[-2,4/3],[7,4/3],[10,4/3],[12,2],[8,1],[10,2],[7,2],[3,1],[5,1],[2,3], [-2,4/3],[7,4/3],[10,4/3],[12,2],[8,1],[10,2],[7,2],[3,1],[5,1],[2,2],[3,3]],
+  stop(){clearTimeout(this.t);const c=this.ctx;this.ctx=null;c?.close().catch(()=>{});$('#eggMario').classList.remove('act');$('#eggMario small').textContent='10 Sekunden gepiepst'},
+  play(song,sec){
+    this.stop();const c=this.ctx=new AudioContext(),sum=song.reduce((a,n)=>a+n[1],0),u=sec/sum,f=c.createBiquadFilter(),out=c.createGain();
+    f.type='lowpass';f.frequency.value=5200;out.gain.value=this.LOUD;f.connect(out).connect(c.destination);
+    let t=c.currentTime+.08;
+    for(const[n,l]of song){const o=c.createOscillator(),g=c.createGain(),d=Math.min(l*u*.8,.2);
+      o.type='square';o.frequency.value=880*2**(n/12);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.004);g.gain.setValueAtTime(1,t+d-.015);g.gain.linearRampToValueAtTime(0,t+d);
+      o.connect(g).connect(f);o.start(t);o.stop(t+d+.01);t+=l*u}
+    c.resume();$('#eggMario').classList.add('act');$('#eggMario small').textContent='Läuft · Tippen zum Stoppen';
+    this.t=setTimeout(()=>this.stop(),sec*1000+250)}
+};
+$('#eggBtn').addEventListener('click',()=>$('#eggSheet').hidden=false);
+$('#closeEgg').addEventListener('click',()=>$('#eggSheet').hidden=true);
+$('#eggSheet').addEventListener('click',e=>{if(e.target.id==='eggSheet')$('#eggSheet').hidden=true});
+$('#eggMario').addEventListener('click',()=>Egg.ctx?Egg.stop():Egg.play(Egg.MARIO,10));
 
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3000)}
 $('#fsBtn').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){toast('Vollbild ist hier nicht erlaubt')}});
