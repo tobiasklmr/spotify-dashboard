@@ -275,7 +275,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.11.1 · 17.12.2026';
+const VERSION='2.12 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -1163,6 +1163,38 @@ function disconnected(){S.b=null;S.st=null;S.lastId=null;S.queue=[];S.plCache=nu
 function startReal(){S.b=Real;S.lastId=null;$('#modeChip').hidden=true;poll().then(schedule);loadTab()}
 
 /* ---------- Toast, Vollbild, Neu laden, Bildschirm wach halten ---------- */
+/* ---------- Handscanner ----------
+   USB-Scanner melden sich als Tastatur und tippen den Inhalt des Codes in wenigen Millisekunden ein, meist mit Enter am Ende.
+   Gelesen werden QR-Codes mit Spotify-Link oder -URI. Die Tastaturbelegung von Scanner und Android ist egal: probiert wird alles */
+const SCAN={b:[],last:0,timer:0,seen:'',at:0};
+const US={Minus:'-_',Equal:'=+',Semicolon:';:',Slash:'/?',Period:'.>',Comma:',<'},US7=')!@#$%^&*(',DE={Minus:'ß?',Slash:'-_',Period:'.:',Comma:',;'},DE7='=!"§$%&/()';
+const scanChar=(k,de)=>{const c=k.code||'',l=c.match(/^Key([A-Z])$/)?.[1],d=c.match(/^(?:Digit|Numpad)(\d)$/)?.[1];
+  if(l){const x=de?({Y:'Z',Z:'Y'}[l]||l):l;return(k.key?k.key!==k.key.toLowerCase():k.shift)?x:x.toLowerCase()}
+  if(d)return k.shift?(de?DE7:US7)[d]:d;return((de?DE:US)[c]||'')[+k.shift]||''};
+function scanLink(s){const m=s.match(/(?:open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?|spotify:)(track|album|playlist|artist|episode|show)[/:]([A-Za-z0-9]{22})(?![A-Za-z0-9])/);return m&&{type:m[1],id:m[2],uri:`spotify:${m[1]}:${m[2]}`}}
+async function scanPlay(x){
+  if(!S.b)return openSet();
+  if(SCAN.seen===x.uri&&Date.now()-SCAN.at<3000)return;SCAN.seen=x.uri;SCAN.at=Date.now();
+  if(x.type!=='track'){toast('Code erkannt, wird abgespielt');return playItem(null,()=>x.type==='episode'?S.b.playUri(x.uri):api('/me/player/play',{method:'PUT',body:{context_uri:x.uri}}))}
+  // Songs im Album starten, damit danach Musik weiterläuft
+  let t;try{t=await api('/tracks/'+x.id)}catch(e){SCAN.seen='';return toast(e.status===400||e.status===404?'Diesen Song gibt es bei Spotify nicht':'Song konnte nicht geladen werden')}
+  toast('Gescannt: '+t.name);playItem(simp(t),()=>t.album?.uri?S.b.playCtxAt(t.album.uri,t.uri):S.b.playUri(t.uri))}
+function scanEnd(){
+  clearTimeout(SCAN.timer);const b=SCAN.b;SCAN.b=[];if(b.length<8)return false;
+  const x=[b.map(k=>k.key).join(''),b.map(k=>scanChar(k)).join(''),b.map(k=>scanChar(k,1)).join(''),b[0].el?.value||''],l=x.map(scanLink).find(Boolean),fast=(b.at(-1).t-b[0].t)/(b.length-1)<60,f=b[0].el;
+  if(l){if(f)f.value=b[0].val;scanPlay(l);return true}
+  if(fast&&!f)toast(x.some(s=>/spotify\.link/.test(s))?'Kurzlinks (spotify.link) gehen nicht, bitte den langen Link nehmen':'Das ist kein Spotify-Code');
+  return fast&&!f}
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey&&!e.getModifierState?.('AltGraph')||e.metaKey||e.repeat)return;
+  if(e.key==='Enter'||e.key==='Tab'){if(SCAN.b.length>7&&scanEnd()){e.preventDefault();e.stopPropagation()}return}
+  if(e.key.length!==1)return;
+  if(e.timeStamp-SCAN.last>400)scanEnd(); // Pause: der vorige Scan ist fertig
+  const el=/^(INPUT|TEXTAREA)$/.test(e.target.tagName)?e.target:null;SCAN.last=e.timeStamp;
+  SCAN.b.push({key:e.key,code:e.code,shift:e.shiftKey,t:e.timeStamp,el,val:el?.value});
+  if(!el&&SCAN.b.length>2){e.preventDefault();e.stopPropagation()}
+  clearTimeout(SCAN.timer);SCAN.timer=setTimeout(scanEnd,450)},true);
+
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3000)}
 $('#fsBtn').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){toast('Vollbild ist hier nicht erlaubt')}});
 $('#reloadBtn').addEventListener('click',async()=>{
