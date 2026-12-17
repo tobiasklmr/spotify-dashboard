@@ -83,8 +83,8 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 </header>
 
 <style>
-.now{display:grid;justify-items:center;padding:.7rem 1.8rem 1.6rem;gap:1.2rem;align-content:space-between;min-height:calc(100dvh - var(--head) - var(--tabs))}
-.cover{width:min(80vw,42dvh);aspect-ratio:1;position:relative;touch-action:pan-y;perspective:1100px}
+.now{display:grid;justify-items:center;padding:.7rem 1.8rem 1.6rem;gap:1.2rem;align-content:space-between;min-height:calc(var(--vh,100dvh) - var(--head) - var(--tabs))}
+.cover{width:min(80vw,calc(var(--vh,100dvh)*.42));aspect-ratio:1;position:relative;touch-action:pan-y;perspective:1100px}
 .card3{position:absolute;inset:0;border-radius:1.1rem;overflow:hidden;background:linear-gradient(135deg,var(--acc),var(--bg1));box-shadow:0 2rem 4rem rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.08);will-change:transform;backface-visibility:hidden}
 .card3:not(.act){visibility:hidden}
 .card3.act{z-index:1}
@@ -96,6 +96,11 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 .glare{position:absolute;inset:-20% auto -20% 0;width:55%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.12) 30%,rgba(255,255,255,.55) 50%,rgba(255,255,255,.12) 70%,transparent);transform:translateX(-220%) skewX(-18deg);pointer-events:none}
 /* Farbiger Lichtschein hinter dem Cover beim Landen */
 #bloom{position:absolute;inset:-32%;background:radial-gradient(closest-side,var(--acc),transparent);opacity:0;pointer-events:none}
+/* Ruhebild, wenn nichts läuft: langsam ineinanderfließende Glastropfen statt der leeren Karte */
+#calm{position:absolute;inset:-12%;width:124%;height:124%;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .5s,visibility 0s .5s}
+.cover.idle #calm{opacity:1;visibility:visible;transition:opacity 2s}
+.cover.calm .card3{opacity:0}
+.card3{transition:opacity .5s}
 .cover.in{animation:pop .5s cubic-bezier(.2,.8,.2,1)}
 #likeBtn,#toast{backdrop-filter:blur(16px) saturate(180%)}
 #likeBtn{z-index:3;position:absolute;right:.9rem;bottom:.9rem;width:3.4rem;height:3.4rem;background:rgba(20,16,14,.38)}
@@ -120,8 +125,8 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 #resumeBtn{margin-top:1rem;padding:.9rem 1.6rem;font-weight:700;background:var(--acc);color:#120c08;display:inline-flex;gap:.5rem;align-items:center}
 </style>
 <section class="now">
-  <div class="cover" id="cover">
-    <div id="bloom"></div>
+  <div class="cover calm" id="cover">
+    <div id="bloom"></div><canvas id="calm" aria-hidden="true"></canvas>
     <div class="card3 act"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
     <div class="card3"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
     <button id="likeBtn" class="glass" aria-label="Song liken" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/></svg></button>
@@ -183,7 +188,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <style>
 .panel{min-height:45dvh;background:rgba(0,0,0,.18);border-top:1px solid var(--line);border-radius:1.8rem 1.8rem 0 0;display:grid;grid-template-rows:auto 1fr;align-content:start}
-.panel .glass,.stage .glass{backdrop-filter:none!important}
+.panel .glass,.stage .glass,.ruhe header .glass{backdrop-filter:none!important}
 .tabs{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;padding:1.1rem 1.4rem .7rem}
 .seg{display:flex;gap:.25rem;padding:.3rem;border-radius:999px}
 .seg button{padding:.6rem 1.2rem;font-weight:600;font-size:1rem;color:rgba(246,242,236,.82);min-height:2.75rem}
@@ -294,7 +299,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.19 · 17.12.2026';
+const VERSION='2.20 · 17.12.2026';
 const $=s=>document.querySelector(s);
 // Text nur schreiben, wenn er sich ändert: jedes Schreiben lässt den Browser die Umgebung neu zeichnen
 const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
@@ -634,17 +639,74 @@ const dname=d=>!d?.name||/^[0-9a-f-]{24,}$/i.test(d.name)?dtype(d):d.name;
 function setDev(d){put('#devName span',d?dname(d):'Gerät wählen');
   const ok=!d||d.supports_volume!==false;$('#volRow').classList.toggle('off',!ok);
   $('#vol').title=ok?'':'Die Lautstärke regelst du direkt an diesem Gerät'}
+/* ---------- Ruhebild ----------
+   Vier Glastropfen treiben sehr langsam umeinander, verschmelzen und lösen sich wieder; dahinter wandert weiches Licht in den Farben
+   des letzten Covers. Bewusst ohne Blitzen und schnelle Bewegung, weil das Gerät immer im Augenwinkel steht. */
+const Calm={on:false,raf:0,gl:null,n:0,
+  FS:`#version 300 es
+precision highp float;uniform float T;uniform vec3 A,B,C;uniform float R;out vec4 o;
+float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+vec2 at(float a,float b,float f,float r){return r*vec2(sin(T*a+f)+.35*sin(T*b*.7+f*2.),cos(T*b+f*1.3)+.3*sin(T*a*.6+f));}
+vec2 P0,P1,P2,P3;
+float ln(vec2 p){return sqrt(dot(p,p)+.012);}
+float D(vec2 p){float d=ln(p-P0)-.47;d=sm(d,ln(p-P1)-.315,.34);d=sm(d,ln(p-P2)-.255,.3);d=sm(d,ln(p-P3)-.175,.26);
+  return d+.012*sin(p.x*5.+T*.31)*sin(p.y*4.6-T*.27);}
+vec3 L(vec2 p){vec2 a=p-at(.11,.083,.4,.5),b=p-at(.073,.12,2.7,.55),c=p-at(.094,.067,4.6,.5);
+  vec3 s=A*exp(-dot(a,a)*4.6)+B*exp(-dot(b,b)*4.)+C*exp(-dot(c,c)*4.4);return s/(1.+.55*max(max(s.r,s.g),s.b));}
+float H(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+void main(){vec2 p=(gl_FragCoord.xy/R*2.-1.)*1.24;
+  P0=at(.061,.047,0.,.13);P1=at(.089,.071,2.1,.4);P2=at(.077,.098,4.3,.47);P3=at(.113,.085,5.6,.56);
+  float d=D(p),e=.004,px=2.6/R;vec2 g=vec2(D(p+vec2(e,0))-d,D(p+vec2(0,e))-d)/e;
+  // Schein und weicher Schatten um die Tropfen
+  float edge=smoothstep(1.24,.8,length(p));
+  float sh=.34*smoothstep(.2,-.1,D(p+vec2(-.015,.09)));
+  vec3 au=L(p)*.17*exp(-max(d,0.)*3.4)*edge;vec4 q=vec4(au,max(max(au.r,au.g),au.b)*.6);q=q+vec4(0,0,0,sh*edge)*(1.-q.a);
+  float m=smoothstep(px,-px,d);
+  if(m>0.){float t=clamp(-d/.34,0.,1.),h=sqrt(1.-(1.-t)*(1.-t));vec3 n=normalize(vec3(g*(1.-t),h+.04));
+    vec2 k=n.xy*(1.-h*.55)*.42;
+    vec3 c=vec3(L(p-k*.92).r,L(p-k).g,L(p-k*1.08).b);
+    float f=pow(1.-n.z,2.6),l=dot(n.xy,normalize(vec2(-.55,.84)));
+    vec3 hv=normalize(vec3(-.42,.62,1.));float s=pow(max(dot(n,hv),0.),70.)*.62+pow(max(dot(n,hv),0.),10.)*.1;
+    vec3 tint=mix(c/(max(max(c.r,c.g),c.b)+.05),vec3(1),.45);
+    float rim=f*(.28+.6*smoothstep(-.1,1.,l)+.42*smoothstep(.3,1.,-l));
+    vec3 col=c*(.36+.3*(1.-h)+.1*t)+tint*rim*.8+s*.8;float al=clamp(.14+.62*max(max(c.r,c.g),c.b)+rim*.8+s*.8,0.,1.);
+    q=mix(q,vec4(min(col,vec3(al)),al),m);}
+  q.rgb+=(H(gl_FragCoord.xy)-.5)/255.;o=q;}`,
+  init(){const cv=$('#calm'),g=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});if(!g)return;
+    const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,'#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p*2.-1.,0,1);}'],[g.FRAGMENT_SHADER,Calm.FS]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);g.attachShader(P,x)}
+    g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS)){if(!g.isContextLost())console.error('Ruhebild: '+[...g.getAttachedShaders(P)].map(x=>g.getShaderInfoLog(x)).join(' '));return}
+    g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,2,0,0,2]),g.STATIC_DRAW);const l=g.getAttribLocation(P,'p');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();Calm.gl=null;cover.classList.remove('calm')},{once:true});
+    cv.addEventListener('webglcontextrestored',()=>{Calm.init();if(Calm.on)cover.classList.toggle('calm',!!Calm.gl)},{once:true});
+    cv.width=cv.height=Calm.Q;g.viewport(0,0,Calm.Q,Calm.Q);
+    const U=k=>g.getUniformLocation(P,k);g.uniform1f(U('R'),Calm.Q);Calm.U={T:U('T'),c:[U('A'),U('B'),U('C')]};Calm.gl=g;Calm.key=''},
+  Q:560,MS:42,
+  // Farben: Akzent des letzten Covers und zwei Nachbartöne
+  tint(){const a=getComputedStyle(document.documentElement).getPropertyValue('--acc');if(a===Calm.key)return;Calm.key=a;
+    const x=new OffscreenCanvas(3,1).getContext('2d',{willReadFrequently:true});['l c h','calc(l*.86) calc(c*1.1) calc(h + 48)','calc(l*.8) calc(c*1.15) calc(h - 55)'].forEach((f,i)=>{x.fillStyle=`oklch(from ${a} ${f})`;x.fillRect(i,0,1,1)});
+    const d=x.getImageData(0,0,3,1).data;Calm.U.c.forEach((u,i)=>Calm.gl.uniform3f(u,d[i*4]/255,d[i*4+1]/255,d[i*4+2]/255))},
+  draw(t){const g=Calm.gl;g.uniform1f(Calm.U.T,t);g.drawArrays(g.TRIANGLES,0,3)},
+  step(){if(!Calm.on)return;
+    // 20 Bilder/s reichen bei diesem Tempo (rund 1 Bildpunkt pro Schritt); weggescrollt oder verdeckt wird gar nicht gerechnet
+    const away=!Calm.gl||document.hidden||scrollY>cover.offsetTop+cover.offsetHeight*1.12;
+    Calm.to=setTimeout(()=>Calm.raf=requestAnimationFrame(Calm.step),away?400:Calm.MS);if(away)return;
+    if(Calm.n++%20===0)Calm.tint();Calm.draw(Calm.t0+performance.now()/1000)},
+  start(){clearTimeout(Calm.off);if(Calm.on){cover.classList.add('idle','calm');document.body.classList.add('ruhe');return}Calm.on=true;if(!Calm.gl)Calm.init();if(!Calm.gl){Calm.on=false;cover.classList.remove('calm');return}
+    Calm.t0??=Math.random()*600;Calm.tint();Calm.draw(Calm.t0+performance.now()/1000);cover.classList.add('idle','calm');document.body.classList.add('ruhe');
+    if(!REDUCE.matches)Calm.step()},
+  stop(){cover.classList.remove('idle','calm');document.body.classList.remove('ruhe');if(!Calm.on)return;Calm.off=setTimeout(()=>{Calm.on=false;clearTimeout(Calm.to);cancelAnimationFrame(Calm.raf)},500)}};
 function render(){
   const st=S.st;if(!st)return;
   $('#resumeBtn').hidden=!st.idle;
   if(st.idle){
+    Calm.start();
     if(S.lastId!=='idle'){S.lastId='idle';setArt(null);replay($('#meta'),'in')}
     $('#title').textContent='Gerade läuft nichts';$('#artist').textContent='Mach dort weiter, wo du aufgehört hast';$('#album').textContent='';
     $('#upNext').hidden=true;$('#likeBtn').hidden=true;
     setIco('play');setDev(st.device);
     return;
   }
-  put('#title',st.name);put('#artist',st.artists);put('#album',st.album);
+  Calm.stop();put('#title',st.name);put('#artist',st.artists);put('#album',st.album);
   if(st.id!==S.lastId){S.lastId=st.id;metaIn();setArt(st.art);onTrack(st)}
   markCur();
   setIco(st.playing?'pause':'play');
@@ -673,7 +735,7 @@ async function loadQueue(){
   if(S.tab==='queue')renderList(S.queue,'data-q','Die Warteschlange ist leer.');
 }
 function showNext(){
-  const n=S.queue[0];$('#upNext').hidden=!n;
+  const n=S.queue[0];$('#upNext').hidden=!n||!!S.st?.idle;
   // Nächstes Cover vorab laden, damit es beim Wechsel sofort da ist
   if(n?.big){const im=new Image();im.crossOrigin='anonymous';im.src=n.big;new Image().src=n.big}
   if(n)put('#upNextName',n.name+(n.sub?' · '+n.sub:''));
@@ -688,7 +750,7 @@ function progress(){
 // Balken und Knopf liegen auf eigenen Ebenen und werden nur verschoben, das kostet fast nichts
 // Zweimal pro Sekunde, genau wenn die Anzeige umspringt
 function tick(){progress();setTimeout(tick,S.st?.playing?505-pos()%500:500)}
-let barW=0;const barSize=()=>barW=$('#bar').clientWidth;addEventListener('resize',()=>{barSize();progress()});
+let barW=0;const barSize=()=>barW=$('#bar').clientWidth;const fit=()=>document.documentElement.style.setProperty('--vh',innerHeight+'px');addEventListener('resize',()=>{fit();barSize();progress()});
 function showPos(p,d){const f=d?p/d:0;if(!barW)barSize();
   const x=Math.round(f*barW*devicePixelRatio)/devicePixelRatio;
   if(x!==S.barX){S.barX=x;$('#fill').style.transform=`translateX(${x-barW}px)`;$('#knob').style.transform=`translateX(${x}px)`}
@@ -1205,7 +1267,7 @@ function logout(msg){['sp_at','sp_rt','sp_exp','sp_scope','sp_uid','sp_likedctx'
 function disconnected(){S.b=null;S.st=null;S.lastId=null;S.queue=[];S.plCache=null;S.pl=null;S.holds=[];$('#modeChip').hidden=false;
   $('#title').textContent='Nicht verbunden';$('#artist').textContent='Tippe oben auf „Spotify verbinden“';$('#album').textContent='';
   $('#upNext').hidden=true;$('#likeBtn').hidden=true;$('#resumeBtn').hidden=true;
-  setIco('play');setDev(null);setArt(null);progress();loadTab()}
+  setIco('play');setDev(null);setArt(null);Calm.start();progress();loadTab()}
 function startReal(){S.b=Real;S.lastId=null;$('#modeChip').hidden=true;poll().then(schedule);loadTab()}
 
 /* ---------- Toast, Vollbild, Neu laden, Bildschirm wach halten ---------- */
@@ -1326,7 +1388,7 @@ addEventListener('offline',()=>setNet(false));addEventListener('online',()=>{pol
 
 /* ---------- Start ---------- */
 async function init(){
-  wake();clock();setInterval(clock,1000);tick();
+  fit();setTimeout(fit,1500);wake();clock();setInterval(clock,1000);tick();
   let code=null;try{const q=new URLSearchParams(location.search);code=q.get('code');
     if(q.get('error')){history.replaceState(null,'',REDIRECT);toast('Anmeldung bei Spotify abgebrochen')}}catch(e){}
   if(code){
