@@ -246,15 +246,24 @@ const Real={
   transfer:id=>api('/me/player',{method:'PUT',body:{device_ids:[id],play:true}}),
   playCtx:uri=>api('/me/player/play',{method:'PUT',body:{context_uri:uri}}),
   playCtxAt:(ctx,uri)=>api('/me/player/play',{method:'PUT',body:{context_uri:ctx,offset:{uri}}}),
-  // „Als Nächstes“ neu mischen: Zufall an und die laufende Playlist/das Album ab dem aktuellen Song
-  // an derselben Stelle neu starten – Spotify würfelt dabei eine neue Reihenfolge.
+  // „Als Nächstes“ neu mischen: Wir holen alle Songs der laufenden Playlist bzw. des Albums,
+  // mischen sie selbst und spielen sie ab dem aktuellen Song an derselben Stelle weiter.
   async reshuffle(){
-    const st=S.st;
-    await api('/me/player/shuffle?state=true',{method:'PUT'});
-    if(st&&!st.idle&&st.ctx&&/^spotify:(playlist|album):/.test(st.ctx))
-      return api('/me/player/play',{method:'PUT',body:{context_uri:st.ctx,offset:{uri:st.uri},position_ms:Math.round(pos())}});
+    const st=S.st;if(!st||st.idle)throw new Error('Gerade läuft nichts, das man mischen könnte');
+    const c=st.ctx||'';let uris=[],m;
+    if(m=c.match(/^spotify:playlist:(.+)$/)){
+      for(let off=0;off<1000;off+=100){const r=await Real.playlistItems(m[1],off);uris.push(...r.items.map(t=>t.uri));if(!r.next)break}
+    }else if(m=c.match(/^spotify:album:(.+)$/)){
+      const j=await api(`/albums/${encodeURIComponent(m[1])}/tracks?limit=50`);uris=(j?.items||[]).map(t=>t.uri);
+    }else if(S.mix&&S.mix.includes(st.uri)){uris=S.mix.slice()}
+    else throw new Error('Neu mischen geht, wenn eine Playlist oder ein Album läuft');
+    uris=[...new Set(uris)].filter(u=>u&&u!==st.uri&&/^spotify:(track|episode):/.test(u));
+    if(!uris.length)throw new Error('Keine weiteren Songs zum Mischen gefunden');
+    for(let i=uris.length-1;i>0;i--){const k=Math.floor(Math.random()*(i+1));[uris[i],uris[k]]=[uris[k],uris[i]]}
+    const list=[st.uri,...uris].slice(0,500);
     await api('/me/player/shuffle?state=false',{method:'PUT'});
-    return api('/me/player/shuffle?state=true',{method:'PUT'});
+    await api('/me/player/play',{method:'PUT',body:{uris:list,position_ms:Math.round(pos())}});
+    S.mix=list;
   },
   playUri:uri=>api('/me/player/play',{method:'PUT',body:{uris:[uri]}}),
   // Song aus „Als Nächstes“: wenn möglich in der laufenden Playlist/dem Album an diese Stelle springen,
@@ -265,6 +274,8 @@ const Real={
       try{return await api('/me/player/play',{method:'PUT',body:{context_uri:c,offset:{uri}}})}
       catch(e){if(e.message==='nodevice')throw e}
     }
+    // Nach „Neu mischen“: in unserer gemischten Liste an diese Stelle springen
+    if(S.mix&&S.mix.includes(uri))return api('/me/player/play',{method:'PUT',body:{uris:S.mix.slice(S.mix.indexOf(uri))}});
     return api('/me/player/play',{method:'PUT',body:{uris:[uri]}});
   }
 };
@@ -402,9 +413,12 @@ $('#list').addEventListener('click',e=>{
   else if(x=g('data-q')){x.style.opacity=.5;act(()=>S.b.playFromQueue(x.dataset.q))}
 });
 $('#reshuf').addEventListener('click',async()=>{
+  if(!S.b)return openSet();
+  const b=$('#reshuf');if(b.dataset.busy)return;b.dataset.busy=1;b.style.opacity=.5;
   toast('Mische neu …');
-  await act(()=>S.b.reshuffle(),st=>st.shuffle=true);
-  setTimeout(loadTab,1200);
+  try{await S.b.reshuffle();toast('Neu gemischt')}catch(e){fail(e)}
+  delete b.dataset.busy;b.style.opacity='';
+  setTimeout(poll,500);setTimeout(loadTab,1500);setTimeout(loadTab,4000);
 });
 
 /* ---------- Steuerung ---------- */
