@@ -269,7 +269,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.9 · 17.12.2026';
+const VERSION='2.9.1 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -393,8 +393,8 @@ const Real={
     if((await Real.state()).shuffle){await Real.shuffle(false);await wait(500)}
     await Real.shuffle(true);
     S.holds.push({until:Date.now()+3500,fn:s=>s.shuffle=true});
-    // Erst melden, wenn die neue Reihenfolge wirklich da ist
-    for(let i=0;i<6;i++){await wait(600);const q=await Real.queue();if(q.length&&order(q)!==old)return}
+    // Erst melden, wenn die neue Reihenfolge da ist und zweimal gleich bleibt (dazwischen meldet Spotify kurz die ungemischte)
+    for(let i=0,last='';i<8;i++){await wait(500);const o=order(await Real.queue());if(o&&o!==old&&o===last)return;last=o}
     throw new Error('Spotify hat die Reihenfolge nicht geändert. Versuch es gleich noch einmal');
   },
   // Song aus „Als Nächstes“ direkt spielen, ohne die Wiedergabe danach abreißen zu lassen
