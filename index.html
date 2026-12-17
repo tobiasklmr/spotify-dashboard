@@ -282,7 +282,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.13 · 17.12.2026';
+const VERSION='2.13.1 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -1204,7 +1204,7 @@ addEventListener('keydown',e=>{
 
 /* ---------- Easter Eggs ----------
    Der Scanner lässt sich als Tastatur nicht zum Piepen bringen, darum piepst die App selbst im Klang eines Scanners */
-const Egg={ctx:null,t:0,LOUD:.04, // Lautstärke 0–1
+const Egg={ctx:null,t:0,LOUD:.12, // Lautstärke 0–1
   // [Note, Länge] in Achteln; Note als Halbton-Abstand zu A4, null = Pause
   MARIO:[[7,1],[7,2],[7,2],[3,1],[7,2],[10,4],[-2,4], [3,3],[-2,3],[-5,3],[0,2],[2,2],[1,1],[0,2],[-2,4/3],[7,4/3],[10,4/3],[12,2],[8,1],[10,2],[7,2],[3,1],[5,1],[2,3], [-2,4/3],[7,4/3],[10,4/3],[12,2],[8,1],[10,2],[7,2],[3,1],[5,1],[2,2],[3,3]],
   stop(){clearTimeout(this.t);const c=this.ctx;this.ctx=null;c?.close().catch(()=>{});$('#eggMario').classList.remove('act');$('#eggMario small').textContent='10 Sekunden gepiepst'},
