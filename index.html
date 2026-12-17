@@ -275,7 +275,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.11 · 17.12.2026';
+const VERSION='2.11.1 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -418,27 +418,33 @@ const Real={
 /* ---------- Lightbar ----------
    Sunmi-Statusleuchte am USB-Anschluss (WCH CH9101). Drei Pins schalten Rot, Grün und Blau nur ganz an oder aus, also 7 Farben.
    Befehle wie im StatusLightService von Sunmi; alle anderen Chip-Einstellungen bleiben, wie sie sind. c: Bit 1 Rot, 2 Grün, 4 Blau */
-const Lamp={id:{vendorId:0x1a86,productId:0x55d8},dev:null,on:ls.get('lamp')==='1',color:7,want:0,cur:-1,run:null,timer:0,err:'',
+const Lamp={id:{vendorId:0x1a86,productId:0x55d8},dev:null,on:ls.get('lamp')==='1',color:7,want:0,cur:-1,run:null,blinking:false,reg:null,low:0,err:'',
   async find(){return(await navigator.usb.getDevices()).find(d=>d.vendorId===this.id.vendorId&&d.productId===this.id.productId)},
   async open(d){
-    if(!d.opened)await d.open();if(!d.configuration)await d.selectConfiguration(1);this.dev=d;this.cur=-1;
+    if(!d.opened)await d.open();if(!d.configuration)await d.selectConfiguration(1);this.dev=d;this.cur=-1;this.reg=null;
     const t=await this.read(0x5f);if(t[1]===10)throw new Error('Diese Lightbar-Variante wird nicht unterstützt')},
   async read(q){const r=await this.dev.controlTransferIn({requestType:'vendor',recipient:'device',request:q,value:0,index:0},8);if(r.status!=='ok'||!r.data?.byteLength)throw new Error('Keine Antwort von der Lightbar');return new Uint8Array(r.data.buffer,r.data.byteOffset,r.data.byteLength)},
   async out(request,value,index){const r=await this.dev.controlTransferOut({requestType:'vendor',recipient:'device',request,value,index});if(r.status!=='ok')throw new Error('Lightbar nimmt den Befehl nicht an')},
   async write(c){
+    // Schneller Weg fürs Blinken: Chip-Zustand ist bekannt, es muss nur an- oder ausgeschaltet werden
+    if(this.reg&&!(c&~this.low)){const[a,d]=this.reg,x=c^this.cur;
+      if(x&4)await this.out(0xaa,a[0]<<8|d[0]&0xd3,(a[1]&0xef|(c&4)*4)<<8|d[1]|0x10);
+      if(x&3)await this.out(0xac,a[5]<<8|a[2]&0xf3|(c&3)*4,d[2]|0x0c);return}
+    this.reg=null;
     const rg=(c&1)*4|(c>>1&1)*8,b=(c>>2&1)*16,get=async()=>{const d=await this.read(0xad),a=await this.read(0xa9);if(a.length<6||d.length<3)throw new Error('Unerwartete Antwort von der Lightbar');return[a,d]};
     let[a,d]=await get();
     await this.out(0xaa,a[0]<<8|d[0]&0xd3,(a[1]&0xef|b)<<8|d[1]|0x10);await this.out(0xac,a[5]<<8|a[2]&0xf3|rg,d[2]|0x0c);
     if(c){[a,d]=await get(); // nur schalten, wenn der Chip die Pins als Ausgang bestätigt
       if((a[2]&d[2]&rg)!==rg||(a[1]&d[1]&b)!==b)throw new Error('Lightbar bestätigt die Farbe nicht');
-      await this.out(0xab,a[3]<<8,(a[4]&~b)<<8|b);await this.out(0xac,(a[5]&~rg)<<8|a[2],d[2])}},
+      await this.out(0xab,a[3]<<8,(a[4]&~b)<<8|b);await this.out(0xac,(a[5]&~rg)<<8|a[2],d[2]);a[5]&=~rg;this.reg=[a,d];this.low=c}},
   // Immer nur ein Befehl gleichzeitig; kommt schnell etwas Neues, zählt die letzte Farbe
   set(c){this.want=c;if(!this.dev||!this.run&&this.cur===c)return Promise.resolve();
     return this.run||=(async()=>{await null;try{while(this.dev&&this.cur!==this.want){const c=this.want;await this.write(c);this.cur=c}this.err=''}catch(e){this.lost(e)}finally{this.run=null}})()},
-  lost(e){this.err=e?.message||'';try{this.dev?.close().catch(()=>{})}catch(e){}this.dev=null;lampUi()},
-  show(c){this.color=c;if(this.on&&!this.timer)this.set(c)},
-  // Beim Liken im Takt blinken: an beim Zusammenziehen, kurz aus davor
-  beat(last){if(!this.on||!this.dev)return;clearTimeout(this.timer);this.set(this.color);this.timer=setTimeout(()=>{this.timer=0;if(!last)this.set(0);this.timer=setTimeout(()=>{this.timer=0;this.set(this.on?this.color:0)},last?0:600)},430)},
+  lost(e){this.err=e?.message||'';try{this.dev?.close().catch(()=>{})}catch(e){}this.dev=null;this.reg=null;this.blinking=false;lampUi()},
+  show(c){this.color=c;if(this.on&&!this.blinking)this.set(c)},
+  // Herzschlag-Animation steuert das Licht Bild für Bild: true an, false aus, null fertig (wieder Coverfarbe)
+  blink(v){if(v===null){if(this.blinking){this.blinking=false;this.set(this.on?this.color:0)}return}
+    if(!this.on||!this.dev)return;this.blinking=true;const c=v?this.color:0;if(c!==this.want)this.set(c)},
   async start(){if(!navigator.usb)return;$('#lampBox').hidden=false;lampUi();if(!this.on)return;
     try{const d=await this.find();if(d){await this.open(d);await this.set(this.color)}}catch(e){this.lost(e)}lampUi()}
 };
@@ -455,7 +461,7 @@ async function lampConnect(){
     for(const c of[1,2,4]){await Lamp.set(c);if(!Lamp.dev)throw new Error(Lamp.err);await new Promise(r=>setTimeout(r,500))}
     await Lamp.set(Lamp.color);lampUi();toast('Lightbar verbunden: '+LAMPN[Lamp.color])}
   catch(e){Lamp.on=true;ls.set('lamp','1');Lamp.lost(e);toast('Lightbar konnte nicht verbunden werden')}}
-$('#lampBtn').addEventListener('click',()=>{if(!Lamp.dev)return lampConnect();Lamp.on=!Lamp.on;ls.set('lamp',Lamp.on?'1':null);clearTimeout(Lamp.timer);Lamp.timer=0;Lamp.set(Lamp.on?Lamp.color:0);lampUi()});
+$('#lampBtn').addEventListener('click',()=>{if(!Lamp.dev)return lampConnect();Lamp.on=!Lamp.on;ls.set('lamp',Lamp.on?'1':null);Lamp.blinking=false;Lamp.set(Lamp.on?Lamp.color:0);lampUi()});
 $('#lampOther').addEventListener('click',()=>{Lamp.on=false;ls.set('lamp',null);lampUi()});
 navigator.usb?.addEventListener('connect',()=>{if(Lamp.on&&!Lamp.dev)setTimeout(()=>Lamp.start(),800)});
 navigator.usb?.addEventListener('disconnect',e=>{if(e.device===Lamp.dev)Lamp.lost(new Error('ausgesteckt'))});
@@ -816,7 +822,7 @@ function glass(ph,t,sl=.2,gw=0,x=.5,y=.5,s=.98){
 const FX={run:null,raf:0},fx=$('#fx').getContext('2d'),fw=$('#fxw').getContext('2d'),fxEls=[$('#fxd'),$('#fxw'),$('#fx')];
 const cl=x=>x<0?0:x>1?1:x,sm=x=>(x=cl(x))*x*(3-2*x),outE=x=>1-(1-cl(x))**3,back=x=>{x=cl(x)-1;return 1+1.9*x*x*x+.9*x*x};
 function heartStop(ms=180){
-  if(!FX.run)return;FX.run=null;cancelAnimationFrame(FX.raf);
+  if(!FX.run)return;FX.run=null;cancelAnimationFrame(FX.raf);Lamp.blink(null);
   fxEls.forEach(e=>{const a=e.animate([{opacity:getComputedStyle(e).opacity},{opacity:0}],{duration:ms,fill:'forwards',id:'out'});a.finished.then(()=>{if(!FX.run){e.hidden=true;a.cancel()}}).catch(()=>{})})}
 async function fxPlay(make){
   if(REDUCE.matches)return;
@@ -833,7 +839,7 @@ async function fxPlay(make){
     if(FX.run!==run)return;
     if(warm<3){warm++;fx.globalAlpha=.02;for(const i of[glass(warm*.3,0),H3.img,...run.warm||[]])fx.drawImage(i,0,0,1,1);fx.globalAlpha=1;FX.raf=requestAnimationFrame(step);return}
     t0||=ts;const t=(ts-t0)/1000;
-    if(t>=dur){FX.run=null;fxEls.forEach(e=>e.hidden=true);return}
+    if(t>=dur){FX.run=null;Lamp.blink(null);fxEls.forEach(e=>e.hidden=true);return}
     fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,fx.canvas.width,fx.canvas.height);fx.setTransform(D,0,0,D,0,(G.top-scrollY)*D);
     draw(t);FX.raf=requestAnimationFrame(step)};
   FX.raf=requestAnimationFrame(step)}
@@ -847,6 +853,7 @@ function sprite(w,h,f){const c=new OffscreenCanvas(w,h),x=c.getContext('2d');f(x
 function glow(x,y,r,c0,c1){const g=fx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c0);g.addColorStop(1,c1);fx.fillStyle=g;fx.fillRect(x-r,y-r,2*r,2*r)}
 
 /* Liken: vier Herzschläge, rund 4,5 Sekunden; jeder Schlag schickt eine Farbwelle über den ganzen Monitor */
+const LAMP_LEAD=.04; // Sekunden, die das Bild bis zum Display länger braucht als das Licht
 const heartPop=()=>fxPlay(G=>{
   const IN=.6,BEAT=.82,N=4,PUMP=N*BEAT,OUT=.6,LIFE=1.3,R=Math.hypot(Math.max(G.cx,G.w-G.cx),Math.max(G.cy,G.h-G.cy))*1.12,rnd=Math.random;
   const amp=i=>i===N-1?1.35:1,front=a=>R*(1-(1-cl(a))**2.1);
@@ -859,7 +866,7 @@ const heartPop=()=>fxPlay(G=>{
     P.push({t:IN+i*BEAT+.2+rnd()*.12,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:j%5<2?5+rnd()*13:8+rnd()*20,c:j%5<2,r:rnd()*6,w:(rnd()-.5)*9,l:.9+rnd()*.7})}
   // Anzeige-Elemente werden von der Welle kurz nach außen gedrückt
   const ui=[...document.querySelectorAll('#clock,#date,header button,#title,#artist,#album,#upNext,.dock,.tabs')].map(e=>{const b=e.getBoundingClientRect(),x=b.left+b.width/2-G.cx,y=b.top+b.height/2-G.cy,d=Math.hypot(x,y)||1;return{e,x:x/d,y:y/d,d}}),img=card.querySelector('img');
-  const beat=i=>{const A=amp(i);Lamp.beat(i===N-1);
+  const beat=i=>{const A=amp(i);
     if(!S.fly)img.animate([{scale:1},{scale:1+.045*A,offset:.22},{scale:.995,offset:.6},{scale:1}],{duration:620,delay:130,easing:'ease-out'});
     for(const u of ui){const delay=170+LIFE*1000*(1-(1-Math.min(.97,u.d/R))**(1/2.1)),p=11*A;
       u.e.animate([{translate:'0 0',scale:1,easing:'cubic-bezier(.1,.7,.3,1)'},{translate:`${(u.x*p).toFixed(1)}px ${(u.y*p).toFixed(1)}px`,scale:1+.022*A,offset:.25,easing:'cubic-bezier(.4,0,.3,1)'},{translate:'0 0',scale:1}],{duration:560,delay})}};
@@ -868,6 +875,8 @@ const heartPop=()=>fxPlay(G=>{
   return{dur:IN+PUMP+OUT+.05,draw(t){
     const p=t-IN,end=IN+PUMP,o=t-end,k=Math.floor(p/BEAT),ph=p<0?0:(p%BEAT)/BEAT,on=p>=0&&k<N;
     while(next<N&&p>=next*BEAT)beat(next++);
+    // Lightbar: aus, während das Herz einfliegt, dann an, solange es sich zusammenzieht; nach dem letzten Schlag bleibt sie an
+    const lt=p-LAMP_LEAD,lk=Math.floor(lt/BEAT),lp=lt-lk*BEAT;Lamp.blink(lt>=0&&(lk>=N||lp>=.16&&(lp<.45||lk===N-1)));
     $('#fxd').style.opacity=sm(t/.5)*(.84-.2*sm((t-2)/2))*(1-sm(o/.6));
     // Farbwellen
     fw.globalCompositeOperation='copy';fw.fillStyle='transparent';fw.fillRect(0,0,1,1);fw.globalCompositeOperation='lighter';
