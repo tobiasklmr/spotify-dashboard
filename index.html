@@ -238,7 +238,8 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 #beat[hidden]{display:none}
 #beat h2{margin:0;font-size:2rem;font-weight:800;min-height:2.4em;display:grid;align-items:end}
 #beat p{margin:0;font-size:1.1rem;min-height:3.2em;max-width:34ch;line-height:1.5}
-#beatBox{width:min(80vw,62vh,580px);aspect-ratio:1;background:#bbb;border-radius:1rem;overflow:hidden}
+/* klein halten: 174 px sind am Sunmi etwa 6–7 cm, größer passt nicht ins Bild des Scanners */
+#beatBox{width:174px;aspect-ratio:1;background:#bbb;overflow:hidden}
 #beatBox canvas{width:100%;height:100%;display:block;image-rendering:pixelated;visibility:hidden}
 #beatBox.on canvas{visibility:visible}
 .btns{display:flex;gap:.6rem;flex-wrap:wrap}
@@ -291,7 +292,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.16 · 17.12.2026';
+const VERSION='2.17 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -1236,28 +1237,39 @@ const Egg={ctx:null,t:0,LOUD:.12, // Lautstärke 0–1
 /* Scanner-Rhythmus: im Takt wechselnde QR-Codes zeigen, der Scanner piepst bei jedem gelesenen Code selbst.
    Vier Codes (EGG1–EGG4, je 21×21 Punkte) im Wechsel, weil Scanner denselben Code kurz hintereinander ignorieren.
    Dazwischen Grau statt Weiß: gleich hell wie der Code, so blitzt der Bildschirm nicht */
-const Beat={CODES:['1fcc7f10454117575d175f5d17555d105a411fd57f001c0017ca7c10b7cd145d6e1123c00ed5210019251fc6901054351756941753c8175d60104bc91fd524','1fcc7f10524117485d174f5d17555d1045411fd57f0007001546121a8c4300e51f03344e0de1500016a31fc2e5104fbb175ae5174c461751111040471fd155','1fdc7f104d4117455d17555d17555d105a411fd57f001b00117ef917372e12ea7208b8dc1cf9c20015ce1fd98c104729175e77174f2b174a7c1044d51fd9c7','1fc27f10594117475d17445d17595d1049411fd57f000f00154e121380431c5d1f06a44e0ad5500012af1fcee51047bb1752e51748461759111048471fdd55'],grab:false,raf:0,t:0,got:'',hits:0,
-  // Intro und erste Strophe, langsamer als die Lautsprecher-Fassung, damit der Scanner mitkommt
-  notes(){let t=0;const s=Egg.MARIO.slice(0,24),u=10/s.reduce((a,n)=>a+n[1],0);return s.map(([,l])=>{const a=t;t+=l*u;return[a,a+Math.min(l*u*.7,.25)]})},
+const Beat={CODES:['1fcc7f10454117575d175f5d17555d105a411fd57f001c0017ca7c10b7cd145d6e1123c00ed5210019251fc6901054351756941753c8175d60104bc91fd524','1fcc7f10524117485d174f5d17555d1045411fd57f0007001546121a8c4300e51f03344e0de1500016a31fc2e5104fbb175ae5174c461751111040471fd155','1fdc7f104d4117455d17555d17555d105a411fd57f001b00117ef917372e12ea7208b8dc1cf9c20015ce1fd98c104729175e77174f2b174a7c1044d51fd9c7','1fc27f10594117475d17445d17595d1049411fd57f000f00154e121380431c5d1f06a44e0ad5500012af1fcee51047bb1752e51748461759111048471fdd55'],grab:false,raf:0,t:0,got:'',read(){},
+  // So viele Noten von Super Mario, wie in 10 Sekunden passen; u = Sekunden pro Achtel, lang = wie lange ein Code stehen bleibt
+  notes(u,lang){let t=0;const o=[];for(const[,l]of Egg.MARIO){if(t+l*u>10)break;o.push([t,t+Math.min(l*u*.9,lang)]);t+=l*u}return o},
   draw(i){const x=$('#beatBox canvas').getContext('2d'),c=this.CODES[i%4];x.fillStyle='#fff';x.fillRect(0,0,29,29);x.fillStyle='#000';
     for(let y=0;y<21;y++){const v=parseInt(c.substr(y*6,6),16);for(let k=0;k<21;k++)if(v>>(20-k)&1)x.fillRect(k+4,y+4,1,1)}},
-  key(e){if(e.key.length===1){this.got=(this.got+e.key).slice(-8);if(/egg[1-4]$/i.test(this.got)){this.hits++;this.got='';this.say()}}},
-  say(){$('#beatMsg').textContent=this.hits?`${this.hits} von ${this.n} Piepsern`:''},
+  key(e){if(e.key.length!==1)return;this.got=(this.got+e.key).slice(-8);const m=this.got.match(/egg([1-4])$/i);if(m){this.got='';this.read(m[1]-1)}},
+  box(on){$('#beatBox').classList.toggle('on',on)},
+  text(a,b){$('#beatTop').textContent=a;if(b!=null)$('#beatMsg').textContent=b},
+  count(sec,label,then){const t1=performance.now()+sec*1000,f=()=>{const s=(t1-performance.now())/1000;if(s>0){this.text(label+Math.ceil(s));this.raf=requestAnimationFrame(f)}else then()};f()},
   start(){
     Egg.stop();cancelAnimationFrame(this.raf);clearTimeout(this.t);document.activeElement?.blur();$('#eggSheet').hidden=true;$('#beat').hidden=false;
-    const N=this.notes(),t0=performance.now()+4000;let shown=-1;this.n=N.length;this.hits=0;this.got='';this.grab=true;
-    $('#beatMsg').textContent='Scanner auf das graue Feld richten und die Taste gedrückt halten. Tippen bricht ab.';
-    const step=()=>{const t=(performance.now()-t0)/1000;
-      if(t<0)$('#beatTop').textContent='Los geht’s in '+Math.ceil(-t);
-      else{$('#beatTop').textContent='Scanner-Rhythmus';let i=N.findIndex(n=>t>=n[0]&&t<n[1]);
-        if(i!==shown){if(i>=0)this.draw(i);$('#beatBox').classList.toggle('on',i>=0);shown=i}}
-      if(t<10)this.raf=requestAnimationFrame(step);else this.end()};
-    step()},
-  end(){$('#beatBox').classList.remove('on');$('#beatTop').textContent='Fertig';
-    // letzte Scans kommen etwas verspätet an
-    this.t=setTimeout(()=>{$('#beatTop').textContent=`${this.hits} von ${this.n} Piepsern`;
-      $('#beatMsg').textContent=this.hits>3?'Tippen zum Schließen.':'Der Scanner hat kaum etwas gelesen. Wahrscheinlich liest er pro Tastendruck nur einen Code. Tippen zum Schließen.'},900)},
-  close(){cancelAnimationFrame(this.raf);clearTimeout(this.t);$('#beatBox').classList.remove('on');$('#beat').hidden=true;
+    this.grab=true;this.got='';this.read=()=>{};this.box(false);
+    this.text('','Scanner auf das graue Feld richten, etwa 15–25 cm Abstand, und die Taste gedrückt halten. Tippen bricht ab.');
+    this.count(4,'Los geht’s in ',()=>this.measure())},
+  // Erst messen: Code steht, bis der Scanner ihn liest, dann sofort der nächste
+  measure(){let k=0,t0=performance.now();const gaps=[],next=()=>{this.draw(k);this.box(true);t0=performance.now()};
+    const done=()=>{clearTimeout(this.t);this.read=()=>{};this.box(false);
+      if(gaps.length<3)return this.text(gaps.length?'Nur '+gaps.length+' Piepser':'Nichts gelesen',gaps.length?'Der Scanner liest pro Tastendruck wohl nur einen Code. Für den Rhythmus muss er auf Dauerlesen gestellt werden. Tippen zum Schließen.':'Der Scanner hat den Code nicht erkannt. Versuch es mit anderem Abstand. Tippen zum Schließen.');
+      // ersten Wert weglassen: da wird noch gezielt
+      const g=gaps.slice(1).sort((a,b)=>a-b),q=g[Math.floor(g.length*.75)]/1000;this.play(q)};
+    this.text('Tempo wird gemessen','Taste weiter gedrückt halten.');
+    this.read=d=>{if(d!==k%4)return;gaps.push(performance.now()-t0);k++;$('#beatMsg').textContent=k+' gelesen';if(k>=7)done();else next()};
+    next();this.t=setTimeout(done,8000)},
+  play(q){const N=this.notes(Math.max(.2,q*1.2),Math.max(.3,q*1.4));let hits=0;const show=()=>hits+' von '+N.length+' Piepsern';
+    this.text('',`Dein Scanner braucht ${q.toFixed(2).replace('.',',')} Sekunden pro Code. Jetzt im Takt, Taste gedrückt halten.`);
+    this.count(2,'Super Mario in ',()=>{const t0=performance.now(),last=N.at(-1)[1];let shown=-1;this.text('Super Mario');
+      this.read=()=>{hits++;$('#beatMsg').textContent=show()};
+      const step=()=>{const t=(performance.now()-t0)/1000,i=N.findIndex(n=>t>=n[0]&&t<n[1]);
+        if(i!==shown){if(i>=0)this.draw(i);this.box(i>=0);shown=i}
+        if(t<last)this.raf=requestAnimationFrame(step);
+        else{this.box(false);this.t=setTimeout(()=>{this.read=()=>{};this.text(show(),'Tippen zum Schließen.')},900)}}; // letzte Scans kommen verspätet an
+      step()})},
+  close(){cancelAnimationFrame(this.raf);clearTimeout(this.t);this.read=()=>{};this.box(false);$('#beat').hidden=true;
     // nachlaufende Scans noch kurz abfangen, damit sie in der App nichts auslösen
     this.t=setTimeout(()=>this.grab=false,1200)}
 };
