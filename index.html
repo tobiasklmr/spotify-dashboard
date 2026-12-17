@@ -269,7 +269,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.9.1 · 17.12.2026';
+const VERSION='2.10 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -677,10 +677,10 @@ function skip(d){
   act(guard(async()=>{await(d>0?S.b.next():S.b.prev());if(d<0&&!opt)setTimeout(poll,120)}),opt);
 }
 /* ---------- Anatomisches Herz ----------
-   heart.webp: 12 Phasen eines Herzschlags (3D gerendert), grau gespeichert: Grün = Helligkeit, Rot-Blau = Gewebe.
-   Die App färbt sie in der Farbe des Covers ein. */
+   glass.webp: 12 Phasen eines Herzschlags (3D gerendert), je drei graue Karten: Neigung x, Neigung y, Glasdicke.
+   Der Grafikchip berechnet daraus live flüssiges Glas, in dem sich das Cover bricht. */
 const HW=480,HH=688,HT=[0,.06,.11,.17,.22,.27,.33,.40,.46,.52,.58,.64,.72];
-const H3={src:null,img:null,key:'',p:null,fast:false,rgb:[220,90,60],lch:[.7,.15,.6]};
+const H3={gl:null,img:null,al:null,key:'',p:null,lch:[.7,.15,.6]};
 const lin=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4,gam=x=>x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055;
 function toLch(r,g,b){
   r=lin(r/255);g=lin(g/255);b=lin(b/255);
@@ -693,40 +693,70 @@ function toRgb(L,C,h){
   return c.map(x=>Math.round(255*gam(Math.min(1,Math.max(0,x)))))}
 // Farbe aus dem Cover-Thema; L = Helligkeit, k = Sättigung, d = Farbverschiebung
 const hc=(L,a=1,k=1.7,d=0)=>`rgba(${toRgb(L,Math.min(.23,H3.lch[1]*k),H3.lch[2]+d)},${a})`;
-function heartLut(){
-  const[,c,h]=H3.lch,C=Math.min(.21,c*1.75),T=new Uint32Array(17*256),b=new Uint8ClampedArray(T.buffer);
-  for(let k=0;k<17;k++){const u=k/8-1,ve=Math.max(0,-u),fa=Math.max(0,(u-.3)/.7),ar=Math.max(0,1-Math.abs(u-.32)/.3);
-    for(let i=0;i<256;i++){const x=i/255,L=.07+.92*x**(1.05-.15*fa),sp=Math.max(0,(x-.74)/.26),ch=C*Math.min(1,x*3.2)*(1-.85*sp)*(1-.62*fa)*(1+.15*ar-.12*ve);
-      b.set([...toRgb(Math.min(.995,L),ch,h-ve*.24+fa*.35-(1-x)*.12),255],(k*256+i)*4)}}
-  return T}
+const GLASS=`#version 300 es
+precision highp float;uniform sampler2D M,B;uniform vec4 uP;uniform vec3 uB,uT,uD;uniform float uA,uG;in vec2 q;out vec4 o;
+vec3 tile(float i,vec2 u){vec3 r;u=clamp(u,.002,.998);for(int c=0;c<3;c++){float k=float(c)*12.+i;r[c]=texture(M,(vec2(mod(k,8.),floor(k/8.))+u)/vec2(8.,5.)).r;}return r;}
+void main(){
+  // Oberfläche schwappt: Umriss und Wölbung wandern langsam, nach jedem Schlag stärker
+  float t=uP.w,a=uA;vec2 u=q+vec2(sin(q.y*11.+t*5.3)+.6*sin(q.y*19.-t*7.1),.7*sin(q.x*10.-t*4.7)+.4*sin(q.x*17.+t*6.3))*a*.0075;
+  vec3 m=mix(tile(uP.x,u),tile(uP.y,u),uP.z);
+  float cov=smoothstep(.06,.24,m.z);if(cov<.004){o=vec4(0);return;}
+  float th=clamp((m.z-.3)/.7,0.,1.);vec2 n=(m.xy*2.-1.)*vec2(1.,-1.);
+  n+=vec2(sin(q.y*15.+q.x*6.+t*2.1),cos(q.x*13.-q.y*7.-t*1.7))*(.035+.07*a)*th;
+  float l=min(length(n),.995);n*=l/max(length(n),1e-3);float z=sqrt(1.-l*l),e=1.-z;
+  // Cover dahinter: innen vergrößert, am Rand stark gebogen, Farben leicht aufgespalten
+  vec2 c=uB.xy+(q-.5)*vec2(.6977,1.)*uB.z*.86,d=-n*(.05+.30*e*e)*(.7+.5*th);float L=1.6+1.6*(1.-e);
+  vec3 b=vec3(textureLod(B,c+d*.88,L).r,textureLod(B,c+d,L).g,textureLod(B,c+d*1.14,L).b);
+  float g=dot(b,vec3(.3,.6,.1));b=mix(vec3(g),b,1.25);
+  // Glas in Coverfarbe: je dicker, desto kräftiger
+  vec3 col=b*mix(vec3(.92),uT*1.15+.12,.35+.45*th)+uT*(.10+.16*th)+uD*.10*th;
+  col*=1.-.42*smoothstep(.30,.62,e)*(1.-smoothstep(.62,.9,e));
+  // Licht sammelt sich gegenüber der Lichtquelle und wandert mit
+  vec2 s=normalize(vec2(-.55+.10*sin(t*1.3),-.80));float op=max(dot(n,-s),0.);
+  col+=uT*(.75*op*op*op*smoothstep(.95,.55,l)+uG*(.30+.55*th));
+  // weiche Lichtschlieren im Inneren
+  float w=sin(q.x*15.+q.y*9.+2.6*sin(q.y*8.+t*1.1)+t*1.3);col+=uT*.13*w*w*w*w*th*smoothstep(.75,.3,l);
+  // Lichtkanten wie bei Uhr und Tasten: oben links hell, unten rechts zarter
+  float k=dot(n,s)/max(l,.01),rim=smoothstep(.50,.93,e),ed=.22+.78*smoothstep(.1,.95,k)+.5*smoothstep(.45,1.,-k);
+  col=mix(col,mix(uD,vec3(1.),.6),rim*min(ed,1.)*.88);
+  vec3 N=vec3(n,z),H=normalize(vec3(s*.78,1.));float sp=dot(N,H);
+  col=mix(col,vec3(1.),.94*smoothstep(.9835,.9905,sp)+.22*smoothstep(.90,.985,sp)+.55*smoothstep(.988,.995,dot(N,normalize(vec3(.50,.56,.95)))));
+  o=vec4(min(col,1.),1.)*cov*mix(.93,1.,rim);}`;
 async function heartLoad(){
-  const r=await fetch('heart.webp');if(!r.ok)throw 0;
-  const bmp=await createImageBitmap(await r.blob()),c=new OffscreenCanvas(HW,HH).getContext('2d',{willReadFrequently:true}),o=[];
-  for(let i=0;i<12;i++){c.clearRect(0,0,HW,HH);c.drawImage(bmp,-(i%4)*HW,-(i/4|0)*HH);o.push(c.getImageData(0,0,HW,HH));await new Promise(r=>setTimeout(r,8))}
-  bmp.close();H3.src=o}
-// Alle Phasen einfärben: im Leerlauf nach dem Songwechsel, sofort wenn das Herz gebraucht wird
-function heartPrep(fast){
+  const r=await fetch('glass.webp');if(!r.ok)throw 0;
+  const bmp=await createImageBitmap(await r.blob()),cv=new OffscreenCanvas(HW,HH),g=cv.getContext('webgl2',{premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});if(!g)throw 0;
+  // Umriss der Ruhephase für Schnitte und Bruchstücke
+  const c=new OffscreenCanvas(HW,HH).getContext('2d',{willReadFrequently:true});c.drawImage(bmp,0,-3*HH);const px=c.getImageData(0,0,HW,HH).data;H3.al=Uint8Array.from({length:HW*HH},(_,i)=>px[i*4]>38?255:0);
+  const sh=(t,s)=>{const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);return x},P=g.createProgram();
+  g.attachShader(P,sh(g.VERTEX_SHADER,`#version 300 es
+in vec2 p;out vec2 q;void main(){q=vec2(p.x,1.-p.y);gl_Position=vec4(p*2.-1.,0,1);}`));g.attachShader(P,sh(g.FRAGMENT_SHADER,GLASS));g.linkProgram(P);
+  if(!g.getProgramParameter(P,g.LINK_STATUS))throw Error(g.getProgramInfoLog(P)||'Glas');
+  g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,2,0,0,2]),g.STATIC_DRAW);const l=g.getAttribLocation(P,'p');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
+  const tex=(u,mip)=>{const t=g.createTexture();g.activeTexture(g.TEXTURE0+u);g.bindTexture(g.TEXTURE_2D,t);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,mip?g.LINEAR_MIPMAP_LINEAR:g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.MIRRORED_REPEAT],[g.TEXTURE_WRAP_T,g.MIRRORED_REPEAT]])g.texParameteri(g.TEXTURE_2D,k,v)};
+  tex(0);g.pixelStorei(g.UNPACK_ALIGNMENT,1);g.texImage2D(g.TEXTURE_2D,0,g.R8,g.RED,g.UNSIGNED_BYTE,bmp);tex(1,1);bmp.close();
+  const U=Object.fromEntries(['M','B','uP','uB','uT','uD','uA','uG'].map(n=>[n,g.getUniformLocation(P,n)]));g.uniform1i(U.M,0);g.uniform1i(U.B,1);
+  cv.addEventListener('webglcontextlost',()=>{H3.gl=null;H3.p=null;H3.key=''});
+  H3.gl={g,U,cv};glassBg(64);glass(0,0);g.finish()}
+// Grafikkarte, Form und Farbe vorbereiten: im Leerlauf nach dem Songwechsel, sofort wenn das Herz gebraucht wird
+function heartPrep(){
   // kräftigste Farbe des Themas nehmen (Akzent oder Hintergrund); Schwarz-Weiß bleibt neutral
   // (Zielwerte aus applyPalette lesen, nicht die berechneten: die blenden nach einem Songwechsel noch über)
   const p=new OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true}),rs=document.documentElement.style;
-  const rgb=['--acc','--c1','--c2','--c3'].map(k=>{p.fillStyle=rs.getPropertyValue(k).match(/hsl\([^)]*\)/)?.[0]||'#ff8a3d';p.fillRect(0,0,1,1);const v=[...p.getImageData(0,0,1,1).data].slice(0,3);return{v,c:toLch(...v)[1]}}).reduce((a,b)=>b.c>a.c*1.15?b:a).v,key=rgb.join();H3.fast=!!fast;
-  if(H3.key===key&&H3.p)return H3.p;
-  H3.key=key;H3.rgb=rgb;H3.lch=toLch(...rgb);if(H3.lch[1]>.035)H3.lch[1]=Math.min(.125,Math.max(.095,H3.lch[1]));
-  return H3.p=(async()=>{
-    if(!H3.src)await heartLoad();
-    const T=heartLut(),img=[],E=Uint8Array.from({length:256},(_,i)=>255*(i/255)**1.7); // weichere Kanten
-    
-    for(const s of H3.src){
-      if(!H3.fast)await new Promise(r=>requestIdleCallback(r,{timeout:400}));
-      if(H3.key!==key)return;
-      const q=s.data,d=new ImageData(HW,HH),o=new Uint32Array(d.data.buffer);
-      for(let i=0,j=0;i<o.length;i++,j+=4){const a=q[j+3];if(a<3)continue;
-        let l=(q[j+1]-36)*1.39|0,k=8+Math.round((q[j]-q[j+2])*.1557);l=l<0?0:l>255?255:l;k=k<0?0:k>16?16:k;
-        o[i]=T[k<<8|l]&0xffffff|E[a]<<24}
-      img.push(await createImageBitmap(d))}
-    if(H3.key!==key)return;
-    H3.img?.forEach(x=>x.close());H3.img=img;
-  })().catch(()=>{H3.p=null;H3.key=''})}
+  const rgb=['--acc','--c1','--c2','--c3'].map(k=>{p.fillStyle=rs.getPropertyValue(k).match(/hsl\([^)]*\)/)?.[0]||'#ff8a3d';p.fillRect(0,0,1,1);const v=[...p.getImageData(0,0,1,1).data].slice(0,3);return{v,c:toLch(...v)[1]}}).reduce((a,b)=>b.c>a.c*1.15?b:a).v;
+  H3.lch=toLch(...rgb);if(H3.lch[1]>.035)H3.lch[1]=Math.min(.125,Math.max(.095,H3.lch[1]));
+  return H3.p||=heartLoad().catch(()=>{H3.gl=null;H3.p=null})}
+// Cover hinter dem Glas bereitstellen
+function glassBg(size){
+  const{g,U,cv}=H3.gl,c=new OffscreenCanvas(256,256),x=c.getContext('2d'),im=card.querySelector('img'),n=v=>v.map(a=>a/255);
+  const fill=()=>{const f=x.createLinearGradient(0,0,256,256);f.addColorStop(0,hc(.5));f.addColorStop(1,hc(.22));x.fillStyle=f;x.fillRect(0,0,256,256)};fill();
+  try{if(im.naturalWidth){x.drawImage(im,0,0,256,256);x.getImageData(0,0,1,1)}}catch{c.width=256;fill()}
+  g.activeTexture(g.TEXTURE1);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,c);g.generateMipmap(g.TEXTURE_2D);
+  const C=Math.min(.2,H3.lch[1]*1.7);g.uniform3fv(U.uT,n(toRgb(.66,C,H3.lch[2])));g.uniform3fv(U.uD,n(toRgb(.88,C*.5,H3.lch[2])));
+  cv.height=Math.round(size);cv.width=Math.round(size*HW/HH);g.viewport(0,0,cv.width,cv.height)}
+// Glas-Herz in Schlagphase ph rechnen; sl = Schwappen, gw = Leuchten, x/y/s = Lage auf dem Cover
+function glass(ph,t,sl=.2,gw=0,x=.5,y=.5,s=.98){
+  const{g,U,cv}=H3.gl;let i=0;while(i<11&&ph>=HT[i+1])i++;const off=ph>=HT[12],f=off?0:cl((ph-HT[i])/(HT[i+1]-HT[i]));if(off)i=0;
+  g.uniform4f(U.uP,i,(i+1)%12,f,t);g.uniform3f(U.uB,x,y,s);g.uniform1f(U.uA,sl);g.uniform1f(U.uG,gw);g.drawArrays(g.TRIANGLES,0,3);return cv}
 
 /* Bühne: abdunkeln (#fxd), Farbwellen (#fxw, grob gerechnet weil weich), Herz & Klinge (#fx) */
 const FX={run:null,raf:0},fx=$('#fx').getContext('2d'),fw=$('#fxw').getContext('2d'),fxEls=[$('#fxd'),$('#fxw'),$('#fx')];
@@ -737,26 +767,26 @@ function heartStop(ms=180){
 async function fxPlay(make){
   if(REDUCE.matches)return;
   heartStop(0);const run=FX.run={};
-  await heartPrep(true);if(FX.run!==run)return;if(!H3.img){FX.run=null;return}
+  await heartPrep();if(FX.run!==run)return;if(!H3.gl){FX.run=null;return}
   const D=Math.min(1.5,devicePixelRatio||1),w=innerWidth,h=innerHeight;
   fxEls.forEach(e=>{e.getAnimations().forEach(a=>a.cancel());e.hidden=false});
   fx.canvas.width=w*D;fx.canvas.height=h*D;fw.canvas.width=w/4;fw.canvas.height=h/4;fx.imageSmoothingQuality='high';$('#fxd').style.opacity=0;
   const r=cover.getBoundingClientRect(),b=$('#likeBtn').getBoundingClientRect(),W=r.width;
   const G={w,h,W,r,cx:r.left+W/2,cy:r.top+W/2,bx:b.left+b.width/2-r.left-W/2,by:b.top+b.height/2-r.top-W/2,k:W*.98/HH,top:scrollY};
+  glassBg(G.k*HH*D);H3.img=sprite(HW*1.5,HH*1.5,c=>c.drawImage(glass(0,0,.15),0,0,HW*1.5,HH*1.5));
   const{dur,draw,pre}=make(G); run.warm=pre;let t0=0,warm=0;
   const step=ts=>{
     if(FX.run!==run)return;
-    if(warm<3){warm++;fx.globalAlpha=.02;for(const i of[...H3.img,...run.warm||[]])fx.drawImage(i,0,0,1,1);fx.globalAlpha=1;FX.raf=requestAnimationFrame(step);return}
+    if(warm<3){warm++;fx.globalAlpha=.02;for(const i of[glass(warm*.3,0),H3.img,...run.warm||[]])fx.drawImage(i,0,0,1,1);fx.globalAlpha=1;FX.raf=requestAnimationFrame(step);return}
     t0||=ts;const t=(ts-t0)/1000;
     if(t>=dur){FX.run=null;fxEls.forEach(e=>e.hidden=true);return}
     fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,fx.canvas.width,fx.canvas.height);fx.setTransform(D,0,0,D,0,(G.top-scrollY)*D);
     draw(t);FX.raf=requestAnimationFrame(step)};
   FX.raf=requestAnimationFrame(step)}
-// Herz in Schlagphase ph (0..1) zeichnen, weich zwischen den Bildern überblendet
-function drawHeart(ph,a=1){
-  let i=0;while(i<11&&ph>=HT[i+1])i++;const f=cl((ph-HT[i])/(HT[i+1]-HT[i])),I=H3.img;
-  fx.globalAlpha=a;fx.drawImage(I[ph>=HT[12]?0:i],-HW/2,-HH/2);
-  if(ph<HT[12]&&f>.02){fx.globalAlpha=a*f;fx.drawImage(I[(i+1)%12],-HW/2,-HH/2)}fx.globalAlpha=1}
+// Glas-Herz zeichnen; u = Flug (0 Knopf, 1 Mitte), damit das richtige Stück Cover durchscheint
+function drawHeart(G,ph,t,a=1,sl=.2,gw=0,u=1){
+  const e=1-u,y=G.by*e-Math.sin(Math.PI*cl(u))*G.W*.1,c=glass(ph,t,sl,gw,.5+G.bx*e/G.W,.5+y/G.W,.98*(.07+.93*u));
+  fx.globalAlpha=a;fx.drawImage(c,-HW/2,-HH/2,HW,HH);fx.globalAlpha=1}
 // Flug zwischen Herz-Knopf (u=0) und Covermitte (u=1)
 function flight(G,u,turn){const e=u,x=G.bx*(1-e),y=G.by*(1-e)-Math.sin(Math.PI*cl(e))*G.W*.1;fx.translate(x,y);fx.rotate(turn*(1-e));const s=.07+.93*e;fx.scale(s,s)}
 function sprite(w,h,f){const c=new OffscreenCanvas(w,h),x=c.getContext('2d');f(x);return c}
@@ -766,8 +796,9 @@ function glow(x,y,r,c0,c1){const g=fx.createRadialGradient(x,y,0,x,y,r);g.addCol
 const heartPop=()=>fxPlay(G=>{
   const IN=.6,BEAT=.82,N=4,PUMP=N*BEAT,OUT=.6,LIFE=1.3,R=Math.hypot(Math.max(G.cx,G.w-G.cx),Math.max(G.cy,G.h-G.cy))*1.12,rnd=Math.random;
   const amp=i=>i===N-1?1.35:1,front=a=>R*(1-(1-cl(a))**2.1);
-  // Blutzellen schießen bei jedem Schlag aus den offenen Gefäßen
-  const cell=sprite(48,48,x=>{const g=x.createRadialGradient(24,24,2,24,24,22);g.addColorStop(0,hc(.42));g.addColorStop(.45,hc(.52));g.addColorStop(.75,hc(.74));g.addColorStop(1,hc(.5));x.fillStyle=g;x.beginPath();x.arc(24,24,22,0,7);x.fill();x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.ellipse(16,12,7,3.5,-.7,0,7);x.fill()});
+  // Glastropfen lösen sich bei jedem Schlag aus den offenen Gefäßen
+  const cell=sprite(64,64,x=>{let g=x.createRadialGradient(32,36,4,32,32,29);g.addColorStop(0,hc(.72,.45));g.addColorStop(.6,hc(.6,.4));g.addColorStop(.86,hc(.45,.65));g.addColorStop(.95,hc(.92,.95,.8));g.addColorStop(1,hc(.92,0,.8));x.fillStyle=g;x.fillRect(0,0,64,64);
+    x.fillStyle='rgba(255,255,255,.95)';x.beginPath();x.ellipse(22,20,7,4,-.7,0,7);x.fill();g=x.createRadialGradient(41,45,0,41,45,12);g.addColorStop(0,hc(.95,.8,.8));g.addColorStop(1,hc(.8,0));x.fillStyle=g;x.fillRect(28,32,28,28)});
   const spark=sprite(48,48,x=>{const g=x.createRadialGradient(24,24,0,24,24,24);g.addColorStop(0,'#fff');g.addColorStop(.18,hc(.88));g.addColorStop(.5,hc(.7,.35));g.addColorStop(1,hc(.7,0));x.fillStyle=g;x.fillRect(0,0,48,48)});
   const open=[[182,42],[247,32],[322,42],[425,187],[440,302],[447,360],[108,145],[45,280],[45,335],[182,42],[247,32],[322,42]],P=[];
   for(let i=0;i<N;i++)for(let j=0;j<30;j++){const o=open[j%12],x=(o[0]-HW/2)*G.k,y=(o[1]-HH/2)*G.k,a=Math.atan2(y,x)+(rnd()-.5)*.8,v=(350+rnd()*1100)*amp(i);
@@ -794,27 +825,29 @@ const heartPop=()=>fxPlay(G=>{
     fx.save();fx.translate(G.cx,G.cy);
     fx.globalAlpha=ia*cl(fly);glow(0,0,G.W*(.62+.14*v),hc(.62,.55+.35*v),hc(.5,0));
     fx.save();flight(G,fly,-.7);fx.rotate(on?Math.sin(p*1.1)*.025:0);const z=G.k*(1+.035*sm(p/PUMP));fx.scale(z,z);
-    drawHeart(on?ph:0,ia);
-    // beim Zusammenziehen glüht das Herz von innen
-    if(v>.02){fx.globalCompositeOperation='lighter';drawHeart(ph,.38*v);fx.globalCompositeOperation='source-over'}
+    // schwappt nach jedem Schlag aus und leuchtet beim Zusammenziehen von innen
+    const sl=.18+(on?.95*amp(k)*sm((ph-.1)/.12)*Math.exp(-2.6*Math.max(0,ph-.22)):.6*Math.exp(-3*Math.max(0,o)));
+    drawHeart(G,on?ph:0,t,ia,sl,.55*v,Math.min(1.1,fly));
     fx.restore();
     for(const q of P){const a=t-q.t;if(a<=0||a>q.l)continue;const m=(1-Math.exp(-1.9*a))/1.9,u=a/q.l,s=q.s*(1-.4*u),x=q.x+q.vx*m,y=q.y+q.vy*m+40*a*a;
       fx.globalAlpha=Math.min(1,a*14)*(1-u*u);
-      if(q.c){fx.save();fx.translate(x,y);fx.rotate(q.r);fx.scale(1,.35+.65*Math.abs(Math.cos(q.r+q.w*a)));fx.drawImage(cell,-s/2,-s/2,s,s);fx.restore()}else fx.drawImage(spark,x-s/2,y-s/2,s,s)}
+      if(q.c){fx.save();fx.translate(x,y);const st=1+.22*Math.sin(q.r+a*13)*(1-u);fx.scale(st,1/st);fx.drawImage(cell,-s*.6,-s*.6,s*1.2,s*1.2);fx.restore()}else fx.drawImage(spark,x-s/2,y-s/2,s,s)}
     fx.restore();fx.globalAlpha=1}}});
 
-/* Entfernen: fünf Schnitte mit dem Katana, das Herz blutet, zerfällt und fällt; alles endet an der Unterkante des Covers */
+/* Entfernen: fünf Schnitte mit dem Katana, das Glas-Herz läuft aus, zerfällt und fällt; alles endet an der Unterkante des Covers */
 const CUTS=[[235,335,38,1,1.08],[245,420,-22,-1,1.36],[262,330,104,1,1.57],[205,300,-57,1,1.73],[240,215,9,-1,1.86]].map(([x,y,a,dir,t],i)=>({x:x-HW/2,y:y-HH/2,c:Math.cos(a*Math.PI/180),s:Math.sin(a*Math.PI/180),dir,t,len:i?.2:.26}));
 const katana=()=>sprite(1300,110,x=>{
   const L=1000,X0=280,cy=u=>28+30*(1-(2*u-1)**2),line=(o,from=0,to=1)=>{for(let i=0;i<=40;i++){const u=from+(to-from)*i/40;x.lineTo(X0+u*L,cy(u)+o(u))}},th=u=>34-7*u;
   const body=()=>{x.beginPath();line(()=>0,0,.965);x.quadraticCurveTo(X0+L*.99,cy(.985)+3,X0+L,cy(1)+th(1)*.75);x.quadraticCurveTo(X0+L*.97,cy(.97)+th(.97)+1,X0+L*.94,cy(.94)+th(.94));line(th,.94,0);x.closePath()};
   body();x.save();x.clip();
-  for(let i=0;i<=100;i++){const u=i/100,g=x.createLinearGradient(0,cy(u),0,cy(u)+th(u));g.addColorStop(0,'#39424c');g.addColorStop(.1,'#8d9aa6');g.addColorStop(.36,'#c9d3db');g.addColorStop(.4,'#4d5863');g.addColorStop(.46,'#a9b6c1');g.addColorStop(.7,'#dfe8ee');g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(X0+u*L-1,0,L/100+2,110)}
+  // Klinge aus Glas: klar, in Coverfarbe getönt, helle Kanten
+  for(let i=0;i<500;i++){const u=i/500,g=x.createLinearGradient(0,cy(u),0,cy(u)+th(u));g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.09,hc(.86,.75,.6));g.addColorStop(.2,hc(.5,.5));g.addColorStop(.4,hc(.34,.55));g.addColorStop(.46,hc(.85,.75,.6));g.addColorStop(.55,hc(.6,.5));g.addColorStop(.8,hc(.8,.65,.8));g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(X0+i*2,0,2,110)}
   // Hamon, die wellige Härtelinie
   x.fillStyle='rgba(255,255,255,.75)';x.beginPath();line(u=>th(u)*.74+Math.sin(u*95)*2.2+Math.sin(u*41)*2);line(u=>th(u)+3,1,0);x.fill();
   x.globalCompositeOperation='overlay';const g=x.createLinearGradient(X0,0,X0+L,0);for(let i=0;i<=8;i++)g.addColorStop(i/8,i%2?hc(.8,.6):'rgba(255,255,255,.1)');x.fillStyle=g;x.fillRect(X0,0,L,110);x.restore();
-  x.fillStyle='#d8b46a';x.fillRect(X0-16,cy(0)-1,22,th(0)+2);x.fillStyle='#1c1a1c';x.fillRect(X0-25,cy(0)-20,10,th(0)+40);
-  x.fillStyle='#151216';x.beginPath();x.roundRect(8,cy(0)-1,X0-32,th(0)+2,9);x.fill();x.fillStyle=hc(.5);for(let i=0;i<9;i++){x.beginPath();const a=26+i*25;x.moveTo(a,cy(0)+th(0)/2-8);x.lineTo(a+9,cy(0)+th(0)/2);x.lineTo(a,cy(0)+th(0)/2+8);x.lineTo(a-9,cy(0)+th(0)/2);x.fill()}});
+  const bar=(a,b,w,h,r)=>{const g=x.createLinearGradient(0,b,0,b+h);g.addColorStop(0,hc(.8,.8,.8));g.addColorStop(.25,hc(.42,.75));g.addColorStop(.75,hc(.3,.75));g.addColorStop(1,hc(.62,.8));x.fillStyle=g;x.beginPath();x.roundRect(a,b,w,h,r);x.fill();x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=1.6;x.stroke()};
+  bar(8,cy(0)-1,X0-32,th(0)+2,12);bar(X0-27,cy(0)-20,12,th(0)+40,6);bar(X0-15,cy(0)-1,20,th(0)+2,3);
+  x.fillStyle=hc(.88,.7,.8);for(let i=0;i<9;i++){x.beginPath();const a=26+i*25,m=cy(0)+th(0)/2;x.moveTo(a,m-8);x.lineTo(a+8,m);x.lineTo(a,m+8);x.lineTo(a-8,m);x.fill()}});
 function heartPieces(){
   let A=[{p:[[-240,-344],[240,-344],[240,344],[-240,344]],e:[0,0,0,0]}];
   for(const c of CUTS){const B=[],f=q=>-(q[0]-c.x)*c.s+(q[1]-c.y)*c.c;
@@ -824,30 +857,30 @@ function heartPieces(){
         if(u>=0!==v>=0){const m=u/(u-v),z=[a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m];q.push(z);k.push(u>=0?1:e[i])}});
       if(q.length>2)B.push({p:q,e:k})}
     A=B}
-  const d=H3.src[0].data,al=(x,y)=>d[((Math.round(y+344)*HW+Math.round(x+240))*4)+3]||0;
+  const al=(x,y)=>H3.al[Math.round(y+344)*HW+Math.round(x+240)]||0;
   return A.map(({p,e})=>{
     const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.floor(Math.min(...xs))-2,y0=Math.floor(Math.min(...ys))-2,w=Math.ceil(Math.max(...xs))-x0+3,h=Math.ceil(Math.max(...ys))-y0+3;
     const path=new Path2D();p.forEach((q,i)=>path[i?'lineTo':'moveTo'](q[0],q[1]));path.closePath();
     let n=0,sx=0,sy=0;const tc=fx;for(let y=y0+2;y<y0+h;y+=7)for(let x=x0+2;x<x0+w;x+=7)if(x>-240&&x<240&&y>-344&&y<344&&al(x,y)>128){tc.save();tc.setTransform(1,0,0,1,0,0);const i=tc.isPointInPath(path,x,y);tc.restore();if(i){n++;sx+=x;sy+=y}}
     if(n<3)return null;sx/=n;sy/=n;
-    const img0=sprite(w,h,c=>{c.translate(-x0,-y0);c.fill(path);c.lineWidth=1.2;c.stroke(path);c.globalCompositeOperation='source-in';c.drawImage(H3.img[0],-240,-344)}),img=sprite(w,h,c=>{c.drawImage(img0,0,0);c.translate(-x0,-y0);
-      // Schnittflächen: dunkles Blut, darüber helles Fleisch an der Kante
+    const Z=1.5,img0=sprite(w*Z,h*Z,c=>{c.scale(Z,Z);c.translate(-x0,-y0);c.fill(path);c.lineWidth=1.2;c.stroke(path);c.globalCompositeOperation='source-in';c.drawImage(H3.img,-240,-344,HW,HH)}),img=sprite(w*Z,h*Z,c=>{c.drawImage(img0,0,0);c.scale(Z,Z);c.translate(-x0,-y0);
+      // Bruchkanten: wie dickes Glas, innen leuchtende Coverfarbe, außen heller Grat
       c.globalCompositeOperation='source-atop';c.lineCap='round';
-      for(const[lw,col]of[[11,hc(.2,.7)],[6,hc(.38,.95)],[2,hc(.8,.5,1.2)]]){c.lineWidth=lw;c.strokeStyle=col;c.beginPath();p.forEach((a,i)=>{if(!e[i])return;const b=p[(i+1)%p.length];c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])});c.stroke()}});
-    return{img,img0,x0,y0,x:sx,y:sy,side:CUTS.map(c=>-(sx-c.x)*c.s+(sy-c.y)*c.c>0?1:-1)}}).filter(Boolean)}
+      for(const[lw,col]of[[26,hc(.6,.3)],[15,hc(.36,.5)],[9,hc(.76,.75)],[3.4,hc(.97,.95,.5)]]){c.lineWidth=lw;c.strokeStyle=col;c.beginPath();p.forEach((a,i)=>{if(!e[i])return;const b=p[(i+1)%p.length];c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])});c.stroke()}});
+    return{img,img0,x0,y0,iw:w,ih:h,x:sx,y:sy,side:CUTS.map(c=>-(sx-c.x)*c.s+(sy-c.y)*c.c>0?1:-1)}}).filter(Boolean)}
 const heartBreak=()=>fxPlay(G=>{
   const rnd=Math.random,IN=.7,WEAK=2.2,FALL=2.62,END=4.4,k=G.k,bot=G.W/2,GR=2500,PC=heartPieces(),kat=katana();
-  const d=H3.src[0].data,al=(x,y)=>x>-240&&x<240&&y>-344&&y<344?d[((Math.round(y+344)*HW+Math.round(x+240))*4)+3]:0;
+  const al=(x,y)=>x>-240&&x<240&&y>-344&&y<344?H3.al[Math.round(y+344)*HW+Math.round(x+240)]:0;
   // unterste Stücke fallen zuerst
   PC.sort((a,b)=>b.y-a.y).forEach((q,i)=>{q.t=FALL+i*.035+rnd()*.03;q.vx=q.x*(.9+rnd()*.6)+(rnd()-.5)*70;q.vy=-60-rnd()*130;q.w=(rnd()-.5)*4.4});
   const DR=[],SP=[];
   CUTS.forEach((c,i)=>{const L=[];for(let s=-330;s<=330;s+=6){const x=c.x+c.c*s,y=c.y+c.s*s;if(al(x,y)>200)L.push([x*k,y*k])}if(!L.length)return;
     for(let j=0;j<7;j++){const[x,y]=L[Math.min(L.length-1,(j+rnd())/7*L.length|0)];DR.push({x,y,t:c.t+.04+rnd()*.5,v:50+rnd()*150,w:4.5+rnd()*rnd()*12,a:rnd()*7,b:rnd()*7})}
     for(let j=0;j<26;j++){const[x,y]=L[rnd()*L.length|0],v=(150+rnd()*850)*c.dir,n=(rnd()-.5)*420;SP.push({x,y,t:c.t+rnd()*.05,vx:c.c*v-c.s*n,vy:c.s*v+c.c*n-170,r:.8+rnd()*rnd()*4})}
-    // schwacher letzter Schlag drückt noch einmal Blut heraus
+    // schwacher letzter Schlag drückt noch einmal Flüssigkeit heraus
     for(let j=0;j<7;j++){const[x,y]=L[rnd()*L.length|0],n=rnd()<.5?-1:1,v=120+rnd()*330;SP.push({x,y,t:WEAK+.06+rnd()*.08,vx:-c.s*n*v,vy:c.c*n*v-200,r:.8+rnd()*2.6})}});
   for(const q of PC)for(let j=0;j<6;j++)SP.push({x:q.x*k+(rnd()-.5)*40,y:q.y*k+(rnd()-.5)*40,t:q.t+rnd()*.15,vx:q.vx*k+(rnd()-.5)*160,vy:q.vy*k-rnd()*160,r:.8+rnd()*2.4});
-  const dark=hc(.27,1,2.2,-.08),mid=hc(.43,1,2.2),lite=hc(.82,.6,1.3),img=card.querySelector('img');let hit=0;
+  const dark=hc(.42,.5,1.9,-.08),mid=hc(.66,.62,1.9),lite=hc(.96,.95,.6),img=card.querySelector('img');let hit=0;
   $('#likeBtn').animate([{scale:1},{scale:.6,offset:.3},{scale:1.06,offset:.7},{scale:1}],{duration:420,easing:'ease-out'});
   return{dur:END,pre:[kat,...PC.flatMap(q=>[q.img,q.img0])],draw(t){
     $('#fxd').style.opacity=sm(t/.5)*.86*(1-sm((t-3.6)/.7));
@@ -859,13 +892,13 @@ const heartBreak=()=>fxPlay(G=>{
     const weak=Math.sin(Math.PI*cl((t-WEAK)/.3)),cut=t>=CUTS[0].t,zoom=1+.05*sm((t-.9)/1.5);
     const gl=sm(t/.4)*(1-sm((t-FALL)/.5));if(gl>0){fx.globalAlpha=gl;glow(0,0,G.W*.6,hc(.5,.55+.3*weak),hc(.4,0));fx.globalAlpha=1}
     fx.save();fx.translate(sx,sy);
-    if(!cut){fx.save();flight(G,back(t/IN),-.7);fx.scale(k*zoom,k*zoom);drawHeart(cl((t-IN+.06)/.75),sm(t/.15));fx.restore()}
+    if(!cut){fx.save();flight(G,back(t/IN),-.7);fx.scale(k*zoom,k*zoom);drawHeart(G,cl((t-IN+.06)/.75),t,sm(t/.15),.15+.5*Math.exp(-4*t)*sm(t*6),0,Math.min(1.1,back(t/IN)));fx.restore()}
     else for(const q of PC){
       let ox=0,oy=0;CUTS.forEach((c,i)=>{const a=t-c.t;if(a<=0)return;const g=q.side[i]*(3.2*outE(a/.12)+3.5*weak+5*sm((t-WEAK-.1)/.4)),sl=q.side[i]*c.dir*(2.5*outE(a/.2)+7*sm((t-WEAK-.1)/.4));ox+=-c.s*g+c.c*sl*.5;oy+=c.c*g+c.s*sl*.5});
       const a=Math.max(0,t-q.t),x=(q.x+ox+q.vx*a)*k*zoom,y=(q.y+oy+q.vy*a)*k*zoom+.5*GR*a*a;if(y>bot+G.W*.4)continue;
-      fx.save();fx.translate(x,y);fx.rotate(q.w*a);const z=k*zoom*(1+.02*weak);fx.scale(z,z);const ea=sm((t-WEAK)/.4);if(ea<1)fx.drawImage(q.img0,q.x0-q.x,q.y0-q.y);if(ea>0){fx.globalAlpha=ea;fx.drawImage(q.img,q.x0-q.x,q.y0-q.y);fx.globalAlpha=1}fx.restore()}
+      fx.save();fx.translate(x,y);fx.rotate(q.w*a);const z=k*zoom*(1+.02*weak);fx.scale(z,z);const ea=sm((t-WEAK)/.4);if(ea<1)fx.drawImage(q.img0,q.x0-q.x,q.y0-q.y,q.iw,q.ih);if(ea>0){fx.globalAlpha=ea;fx.drawImage(q.img,q.x0-q.x,q.y0-q.y,q.iw,q.ih);fx.globalAlpha=1}fx.restore()}
     fx.restore();
-    // Blut läuft aus den Schnitten nach unten
+    // Leuchtende Flüssigkeit läuft aus den Schnitten nach unten
     const pool=new Path2D(),body=new Path2D(),hi=new Path2D(),f=Math.max(0,t-FALL-.05);
     // Lache an der Unterkante des Covers
     const lv=G.W*.1*sm((t-1.7)/1.7)*(1-sm((t-3.6)/.7)),top=bot-lv;
@@ -877,8 +910,12 @@ const heartBreak=()=>fxPlay(G=>{
       body.arc(wob(yy),yy,P[n][1],Math.PI,0,true);for(let j=n;j>=0;j--)body.lineTo(wob(P[j][0])+P[j][1],P[j][0]);body.closePath();
       if(w>5&&P[7][0]<top-4){hi.moveTo(wob(P[7][0])-P[7][1]*.35,P[7][0]);hi.lineTo(wob(P[8][0])-P[8][1]*.4,P[8][0])}}
     const fade=1-sm((t-3.85)/.5);fx.globalAlpha=fade;
-    const g=fx.createLinearGradient(0,-G.W*.3,0,bot);g.addColorStop(0,dark);g.addColorStop(.75,mid);g.addColorStop(1,dark);
-    fx.fillStyle=g;fx.fill(body);fx.fill(pool);fx.strokeStyle=lite;fx.lineWidth=1.3;fx.lineCap='round';fx.stroke(hi);
+    const g=fx.createLinearGradient(0,-G.W*.3,0,bot);g.addColorStop(0,mid);g.addColorStop(.8,dark);g.addColorStop(1,mid);
+    // klarer, getönter Körper mit Lichtkante wie beim Glas; Tropfbahnen enden an der Oberfläche der Lache
+    fx.fillStyle=g;fx.fill(pool);
+    fx.save();fx.beginPath();fx.rect(-G.W/2,-G.W/2,G.W,top+G.W/2);fx.clip();fx.fill(body);fx.lineJoin='round';fx.strokeStyle=hc(.7,.22);fx.lineWidth=8;fx.stroke(body);fx.strokeStyle=hc(.92,.5,.8);fx.lineWidth=1;fx.stroke(body);fx.restore();
+    if(lv>.5){const p=fx.createLinearGradient(0,top-6,0,bot);p.addColorStop(0,hc(.9,.6,1.1));p.addColorStop(.3,hc(.7,.15));p.addColorStop(1,hc(.8,.35));fx.fillStyle=p;fx.fill(pool)}
+    fx.strokeStyle=lite;fx.lineWidth=1.8;fx.lineCap='round';fx.stroke(hi);
     // Spritzer
     fx.strokeStyle=mid;for(const q of SP){const a=t-q.t;if(a<=0||a>1.3)continue;const x=q.x+q.vx*a,y=q.y+q.vy*a+800*a*a;if(y>bot+20)continue;fx.lineWidth=q.r*2;fx.beginPath();fx.moveTo(x-q.vx*.02,y-(q.vy+1600*a)*.02);fx.lineTo(x,y);fx.stroke()}
     fx.restore();
