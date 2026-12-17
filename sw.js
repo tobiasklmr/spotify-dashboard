@@ -1,6 +1,6 @@
 // Kleiner Service Worker: macht das Dashboard installierbar und hält die Seite
 // für den Start ohne Netz bereit. Spotify-Daten werden nie zwischengespeichert.
-const CACHE = 'dashboard-v1';
+const CACHE = 'dashboard-v2';
 const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -22,7 +22,11 @@ self.addEventListener('fetch', e => {
     // Immer zuerst die neueste Version holen, bei fehlendem Netz die gespeicherte zeigen.
     e.respondWith(
       fetch(req)
-        .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./', copy)); return r; })
+        .then(r => {
+          // Nur funktionierende Seiten speichern, keine Fehlerseiten
+          if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put('./', copy)); }
+          return r;
+        })
         .catch(() => caches.match('./'))
     );
     return;
