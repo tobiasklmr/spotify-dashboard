@@ -39,6 +39,7 @@ svg.f{fill:currentColor;stroke:none}
 </head>
 <body>
 <div class="bgmix"></div>
+<div id="fxd" hidden></div><canvas id="fxw" hidden></canvas><canvas id="fx" hidden></canvas>
 <div class="bgart"></div>
 <div class="scrim"></div>
 
@@ -99,23 +100,12 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 #likeBtn svg{width:1.7rem;height:1.7rem}
 #likeBtn.on{color:var(--acc)}
 #likeBtn.on svg{fill:currentColor}
-/* Herz-Animation im Cover: fliegt vom Knopf in die Mitte, schlägt, zerstäubt in kleine Herzen und kehrt in den Knopf zurück */
-#bigHeart{--hc:oklch(from var(--acc) .7 calc(c*1.9) h);z-index:2;position:absolute;inset:0;border-radius:1.1rem;overflow:hidden;pointer-events:none;visibility:hidden}
-#bigHeart.go{visibility:visible}
-#bigHeart>*{position:absolute;left:50%;top:50%}
-.hdim{left:0!important;top:0!important;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,color-mix(in oklab,var(--hc) 60%,transparent),rgba(0,0,0,.62) 70%);opacity:0}
-.hring{width:40%;aspect-ratio:1;margin:-20% 0 0 -20%;border-radius:50%;border:.3rem solid #fff;opacity:0}
-.hring.b{border-color:var(--hc)}
-.hmain{width:44%;margin:-22% 0 0 -22%;opacity:0;filter:drop-shadow(0 .8rem 1.4rem rgba(0,0,0,.45));overflow:visible}
-.hbit{width:9%;margin:-4.5% 0 0 -4.5%;opacity:0;fill:var(--hc);will-change:transform}
-.hbit.w{fill:#fff}
-/* Zerbrechen: zwei Hälften mit gezackter Bruchkante, der Rand des Covers schneidet sie beim Fallen ab */
-.hhalf{width:44%;margin:-22% 0 0 -22%;filter:drop-shadow(0 .6rem 1rem rgba(0,0,0,.45));will-change:transform;opacity:0}
-.hhalf svg{display:block;width:100%;overflow:visible}
-.hhalf.l svg{clip-path:polygon(0 0,50% 0,50% 31%,43% 41%,56% 51%,44% 62%,54% 72%,50% 82%,50% 100%,0 100%)}
-.hhalf.r svg{clip-path:polygon(100% 0,50% 0,50% 31%,43% 41%,56% 51%,44% 62%,54% 72%,50% 82%,50% 100%,100% 100%)}
-.hcrack{width:44%;margin:-22% 0 0 -22%;fill:none;stroke:#1a0f0c;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round;opacity:0}
-.hcrack path{stroke-dasharray:1;stroke-dashoffset:1}
+/* Bühne für das anatomische Herz, liegt über allem und lässt Tipps durch */
+#fxd,#fxw,#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:7}
+#fxd{background:radial-gradient(circle at 50% 33%,rgba(0,0,0,.6),rgba(0,0,0,.8) 75%);opacity:0}
+#fxw{z-index:8;mix-blend-mode:screen}
+#fx{z-index:9}
+#fxd[hidden],#fxw[hidden],#fx[hidden]{display:none}
 .meta{position:relative;width:min(86vw,100%);text-align:center}
 .meta.in{animation:rise .5s cubic-bezier(.2,.8,.2,1)}
 #title{font-weight:800;font-size:2.3rem;line-height:1.08;letter-spacing:-.02em;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -132,9 +122,6 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
     <div id="bloom"></div>
     <div class="card3 act"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
     <div class="card3"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
-    <div id="bigHeart"><div class="hdim"></div><div class="hring"></div><div class="hring b"></div>
-      <svg class="hmain" viewBox="0 0 24 24"><defs><linearGradient id="hg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".38" style="stop-color:color-mix(in oklab,var(--hc),white 30%)"/><stop offset="1" style="stop-color:var(--hc)"/></linearGradient><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
-        <path fill="url(#hg)" stroke="#fff" stroke-opacity=".85" stroke-width=".28" d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/><path fill="url(#hs)" d="M8.6 6.7c-1.9 0-3.3 1.5-3.3 3.3 0 .9.2 1.7.5 2.4.3-2.4 2-4 4.700-4.300-.5-.9-1.200-1.400-1.900-1.400z"/></svg></div>
     <button id="likeBtn" class="glass" aria-label="Song liken" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/></svg></button>
   </div>
   <div class="meta" id="meta">
@@ -282,7 +269,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.7 · 17.12.2026';
+const VERSION='2.8 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -449,9 +436,10 @@ function applyPalette(cols){
     const s2=s_<10?s_:Math.min(s_*1.4,85);
     r.setProperty('--c'+(k+1),`oklch(from ${hsl(h,s2,42)} ${L[k]} c h)`);
     if(!k)r.setProperty('--c0',`oklch(from ${hsl(h,s2*.7,20)} .19 c h)`)});
-  if(mono){r.setProperty('--acc','hsl(36 14% 82%)');r.setProperty('--bg1','hsl(30 4% 17%)');r.setProperty('--bg2','hsl(30 4% 5%)');return}
+  if(mono){r.setProperty('--acc','hsl(36 14% 82%)');r.setProperty('--bg1','hsl(30 4% 17%)');r.setProperty('--bg2','hsl(30 4% 5%)');heartSoon();return}
   const ac=cols.slice(0,3).reduce((a,b)=>b[1]>a[1]?b:a),sa=Math.max(35,Math.min(ac[1],90));
   r.setProperty('--acc',`oklch(from ${hsl(ac[0],sa,64)} max(l,.77) c h)`);r.setProperty('--bg1',hsl(cols[0][0],sa*.55,17));r.setProperty('--bg2',hsl(cols[0][0],sa*.4,5));
+  heartSoon();
 }
 function paletteFromImg(img){
   try{const N=32,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');x.drawImage(img,0,0,N,N);
@@ -701,76 +689,223 @@ function skip(d){
   if(opt){if(d>0){S.hist=S.hist.slice(-30).concat(me);S.queue=S.queue.slice(1)}else S.queue=[me,...S.queue];showNext()}else S.skip=null;
   act(guard(async()=>{await(d>0?S.b.next():S.b.prev());if(d<0&&!opt)setTimeout(poll,120)}),opt);
 }
-let popN=0;
-function heartStop(){popN++;const x=$('#bigHeart');x.getAnimations({subtree:true}).forEach(a=>a.cancel());x.classList.remove('go');x.querySelectorAll('.hbit,.hhalf,.hcrack').forEach(e=>e.remove())}
-// Entfernen: Herz kommt aus dem Knopf, bekommt einen Riss, zerbricht, und beide Hälften fallen unten aus dem Cover
-function heartBreak(){
-  heartStop();if(REDUCE.matches)return;
-  const n=popN,box=$('#bigHeart'),W=cover.offsetWidth,b=$('#likeBtn'),R=Math.random,SNAP=780;
-  box.classList.add('go');
-  const bx=b.offsetLeft+b.offsetWidth/2-W/2,by=b.offsetTop+b.offsetHeight/2-W/2,T=(x,y,s,d=0)=>`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${d.toFixed(1)}deg) scale(${s})`;
-  box.querySelector('.hdim').animate([{opacity:0},{opacity:.95,offset:.2},{opacity:.95,offset:.62},{opacity:0}],{duration:1950});
-  // Ganzes Herz: hereinfliegen, dann zittern, während der Riss wächst
-  const main=box.querySelector('.hmain'),sh=[...Array(8).keys()].map(i=>({transform:T((i%2?1:-1)*W*.004*(1+i*.35),0,1,(i%2?1:-1)*(1+i*.45)),opacity:1,offset:.5+i*.06}));
-  main.animate([{transform:T(bx,by,.12,20),opacity:0,easing:'cubic-bezier(.3,0,.4,1)'},{transform:T(bx*.6,by*.15,.6,-12),opacity:1,offset:.2,easing:'cubic-bezier(.3,.3,.3,1)'},{transform:T(0,0,1.08),opacity:1,offset:.38,easing:'ease-in-out'},...sh,{transform:T(0,0,1.05),opacity:1}],{duration:SNAP,fill:'backwards'});
-  box.insertAdjacentHTML('beforeend','<svg class="hcrack" viewBox="0 0 24 24"><path pathLength="1" d="M12 7.4L10.3 9.8 13.4 12.2 10.6 14.900 13 17.3 12 20.300"/></svg>');
-  const cr=box.querySelector('.hcrack');cr.animate([{opacity:1,transform:T(0,0,1)},{opacity:1,transform:T(0,0,1.05)}],{duration:SNAP*.5,delay:SNAP*.5});
-  cr.firstChild.animate([{strokeDashoffset:1},{strokeDashoffset:.55,offset:.35},{strokeDashoffset:.5,offset:.55},{strokeDashoffset:0}],{duration:SNAP*.5,delay:SNAP*.5,fill:'both'});
-  // Beide Hälften: kurz auseinanderklappen, dann mit echter Fallkurve und eigener Drehung nach unten
-  const art2=[...main.querySelectorAll('path')].map(p=>p.outerHTML).join(''),fall=[];
-  [['l',-1,0,1180,-38],['r',1,90,1120,52]].forEach(([k,side,lag,ms,spin])=>{
-    const e=document.createElement('div');e.className='hhalf '+k;e.innerHTML=`<svg viewBox="0 0 24 24">${art2}</svg>`;box.append(e);
-    const K=[...Array(25).keys()].map(i=>{const t=i/24,u=Math.max(0,t-lag/ms);
-      const x=side*W*(.035*Math.min(1,t*7)+.13*u),y=-W*.16*u+W*1.02*u*u;
-      return{transform:T(x,y,1.05,side*5*Math.min(1,t*7)+spin*u*u*1.3),opacity:1}});
-    fall.push(e.animate(K,{duration:ms,delay:SNAP}));
-  });
-  // Splitter an der Bruchkante, ebenfalls mit Schwerkraft
-  for(let i=0;i<14;i++){
-    const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('viewBox','0 0 24 24');e.setAttribute('class','hbit'+(i%3?'':' w'));
-    e.innerHTML=`<path d="M${4+R()*6} ${3+R()*5}L${15+R()*6} ${7+R()*5} ${9+R()*6} ${16+R()*5}z"/>`;box.append(e);
-    const vx=(R()-.5)*W*.75,vy=-W*(.1+R()*.4),y0=(R()-.5)*W*.26,s=.25+R()*.5,sp=(R()-.5)*900;
-    e.animate([...Array(17).keys()].map(j=>{const t=j/16;return{transform:T(vx*t,y0+vy*t+W*1.15*t*t,s,sp*t),opacity:t<.75?1:(1-t)*4}}),{duration:950+R()*250,delay:SNAP});
-  }
-  // Das Cover zuckt beim Bruch, der Knopf sackt kurz zusammen
-  if(!S.fly)card.querySelector('img').animate([{transform:'none'},{transform:'translateX(-1.2%) scale(1.03)',offset:.2},{transform:'translateX(1%) scale(1.03)',offset:.45},{transform:'translateX(-.5%) scale(1.015)',offset:.7},{transform:'none'}],{duration:320,delay:SNAP});
-  b.animate([{transform:'none'},{transform:'scale(.7)',offset:.3},{transform:'scale(1.08)',offset:.7},{transform:'none'}],{duration:420,easing:'ease-out'});
-  Promise.all(fall.map(a=>a.finished)).then(()=>{if(n===popN)setTimeout(()=>{if(n===popN)heartStop()},80)}).catch(()=>{});
-}
-function heartPop(){
-  const box=$('#bigHeart'),n=++popN,W=cover.offsetWidth,b=$('#likeBtn'),R=Math.random;
-  box.getAnimations({subtree:true}).forEach(a=>a.cancel());box.querySelectorAll('.hbit,.hhalf,.hcrack').forEach(x=>x.remove());
+/* ---------- Anatomisches Herz ----------
+   heart.webp: 12 Phasen eines Herzschlags (3D gerendert), grau gespeichert: Grün = Helligkeit, Rot-Blau = Gewebe.
+   Die App färbt sie in der Farbe des Covers ein. */
+const HW=480,HH=688,HT=[0,.06,.11,.17,.22,.27,.33,.40,.46,.52,.58,.64,.72];
+const H3={src:null,img:null,key:'',p:null,fast:false,rgb:[220,90,60],lch:[.7,.15,.6]};
+const lin=x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4,gam=x=>x<=.0031308?x*12.92:1.055*x**(1/2.4)-.055;
+function toLch(r,g,b){
+  r=lin(r/255);g=lin(g/255);b=lin(b/255);
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b),m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b),s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b),A=1.9779984951*l-2.428592205*m+.4505937099*s,B=.0259040371*l+.7827717662*m-.808675766*s;
+  return[.2104542553*l+.793617785*m-.0040720468*s,Math.hypot(A,B),Math.atan2(B,A)]}
+function toRgb(L,C,h){
+  const f=C=>{const a=C*Math.cos(h),b=C*Math.sin(h),l=(L+.3963377774*a+.2158037573*b)**3,m=(L-.1055613458*a-.0638541728*b)**3,s=(L-.0894841775*a-1.291485548*b)**3;
+    return[4.0767416621*l-3.3077115913*m+.2309699292*s,-1.2684380046*l+2.6097574011*m-.3413193965*s,-.0041960863*l-.7034186147*m+1.707614701*s]};
+  let c=f(C);if(c.some(x=>x<-.002||x>1.002)){let a=0,b=C;for(let i=0;i<12;i++){const m=(a+b)/2;f(m).some(x=>x<-.002||x>1.002)?b=m:a=m}c=f(a)}
+  return c.map(x=>Math.round(255*gam(Math.min(1,Math.max(0,x)))))}
+// Farbe aus dem Cover-Thema; L = Helligkeit, k = Sättigung, d = Farbverschiebung
+const hc=(L,a=1,k=1.7,d=0)=>`rgba(${toRgb(L,Math.min(.23,H3.lch[1]*k),H3.lch[2]+d)},${a})`;
+function heartLut(){
+  const[,c,h]=H3.lch,C=Math.min(.21,c*1.75),T=new Uint32Array(17*256),b=new Uint8ClampedArray(T.buffer);
+  for(let k=0;k<17;k++){const u=k/8-1,ve=Math.max(0,-u),fa=Math.max(0,(u-.3)/.7),ar=Math.max(0,1-Math.abs(u-.32)/.3);
+    for(let i=0;i<256;i++){const x=i/255,L=.07+.92*x**(1.05-.15*fa),sp=Math.max(0,(x-.74)/.26),ch=C*Math.min(1,x*3.2)*(1-.85*sp)*(1-.62*fa)*(1+.15*ar-.12*ve);
+      b.set([...toRgb(Math.min(.995,L),ch,h-ve*.24+fa*.35-(1-x)*.12),255],(k*256+i)*4)}}
+  return T}
+async function heartLoad(){
+  const r=await fetch('heart.webp');if(!r.ok)throw 0;
+  const bmp=await createImageBitmap(await r.blob()),c=new OffscreenCanvas(HW,HH).getContext('2d',{willReadFrequently:true}),o=[];
+  for(let i=0;i<12;i++){c.clearRect(0,0,HW,HH);c.drawImage(bmp,-(i%4)*HW,-(i/4|0)*HH);o.push(c.getImageData(0,0,HW,HH));await new Promise(r=>setTimeout(r,8))}
+  bmp.close();H3.src=o}
+// Alle Phasen einfärben: im Leerlauf nach dem Songwechsel, sofort wenn das Herz gebraucht wird
+function heartPrep(fast){
+  // kräftigste Farbe des Themas nehmen (Akzent oder Hintergrund); Schwarz-Weiß bleibt neutral
+  // (Zielwerte aus applyPalette lesen, nicht die berechneten: die blenden nach einem Songwechsel noch über)
+  const p=new OffscreenCanvas(1,1).getContext('2d',{willReadFrequently:true}),rs=document.documentElement.style;
+  const rgb=['--acc','--c1','--c2','--c3'].map(k=>{p.fillStyle=rs.getPropertyValue(k).match(/hsl\([^)]*\)/)?.[0]||'#ff8a3d';p.fillRect(0,0,1,1);const v=[...p.getImageData(0,0,1,1).data].slice(0,3);return{v,c:toLch(...v)[1]}}).reduce((a,b)=>b.c>a.c*1.15?b:a).v,key=rgb.join();H3.fast=!!fast;
+  if(H3.key===key&&H3.p)return H3.p;
+  H3.key=key;H3.rgb=rgb;H3.lch=toLch(...rgb);if(H3.lch[1]>.035)H3.lch[1]=Math.min(.125,Math.max(.095,H3.lch[1]));
+  return H3.p=(async()=>{
+    if(!H3.src)await heartLoad();
+    const T=heartLut(),img=[],E=Uint8Array.from({length:256},(_,i)=>255*(i/255)**1.7); // weichere Kanten
+    
+    for(const s of H3.src){
+      if(!H3.fast)await new Promise(r=>requestIdleCallback(r,{timeout:400}));
+      if(H3.key!==key)return;
+      const q=s.data,d=new ImageData(HW,HH),o=new Uint32Array(d.data.buffer);
+      for(let i=0,j=0;i<o.length;i++,j+=4){const a=q[j+3];if(a<3)continue;
+        let l=(q[j+1]-36)*1.39|0,k=8+Math.round((q[j]-q[j+2])*.1557);l=l<0?0:l>255?255:l;k=k<0?0:k>16?16:k;
+        o[i]=T[k<<8|l]&0xffffff|E[a]<<24}
+      img.push(await createImageBitmap(d))}
+    if(H3.key!==key)return;
+    H3.img?.forEach(x=>x.close());H3.img=img;
+  })().catch(()=>{H3.p=null;H3.key=''})}
+
+/* Bühne: abdunkeln (#fxd), Farbwellen (#fxw, grob gerechnet weil weich), Herz & Klinge (#fx) */
+const FX={run:null,raf:0},fx=$('#fx').getContext('2d'),fw=$('#fxw').getContext('2d'),fxEls=[$('#fxd'),$('#fxw'),$('#fx')];
+const cl=x=>x<0?0:x>1?1:x,sm=x=>(x=cl(x))*x*(3-2*x),outE=x=>1-(1-cl(x))**3,back=x=>{x=cl(x)-1;return 1+1.9*x*x*x+.9*x*x};
+function heartStop(ms=180){
+  if(!FX.run)return;FX.run=null;cancelAnimationFrame(FX.raf);
+  fxEls.forEach(e=>{const a=e.animate([{opacity:getComputedStyle(e).opacity},{opacity:0}],{duration:ms,fill:'forwards',id:'out'});a.finished.then(()=>{if(!FX.run){e.hidden=true;a.cancel()}}).catch(()=>{})})}
+async function fxPlay(make){
   if(REDUCE.matches)return;
-  box.classList.add('go');
-  // Startpunkt: Mitte des Herz-Knopfs, gemessen ab der Mitte des Covers
-  const bx=b.offsetLeft+b.offsetWidth/2-W/2,by=b.offsetTop+b.offsetHeight/2-W/2,T=(x,y,s,d=0)=>`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s}) rotate(${d}deg)`;
-  const q=s=>box.querySelector(s),out='cubic-bezier(.15,.8,.3,1)';
-  q('.hdim').animate([{opacity:0},{opacity:1,offset:.22},{opacity:.9,offset:.68},{opacity:0}],1500);
-  // Bogenflug zur Mitte, zwei Herzschläge, zurück in den Knopf
-  const a=q('.hmain').animate([
-    {transform:T(bx,by,.12,25),opacity:0,easing:'cubic-bezier(.3,0,.5,1)'},
-    {transform:T(bx*.72,by*.2,.45,-22),opacity:1,offset:.12,easing:'cubic-bezier(.3,.3,.3,1)'},
-    {transform:T(0,0,1.22,6),opacity:1,offset:.27,easing:'ease-in-out'},
-    {transform:T(0,0,.9,-3),opacity:1,offset:.36,easing:'ease-in-out'},
-    {transform:T(0,0,1.16,0),opacity:1,offset:.45,easing:'ease-in-out'},
-    {transform:T(0,0,1,0),opacity:1,offset:.54},
-    {transform:T(0,0,1.04,0),opacity:1,offset:.68,easing:'cubic-bezier(.6,0,.8,.4)'},
-    {transform:T(bx*.5,by*.25,.6,14),opacity:1,offset:.86,easing:'cubic-bezier(.4,.2,.8,.8)'},
-    {transform:T(bx,by,.14,0),opacity:.2}],{duration:1500,fill:'backwards'});
-  // Druckwellen im Takt der Schläge
-  [['.hring',380,2.6],['.hring.b',650,3.1]].forEach(([s,delay,z])=>q(s).animate([{transform:'scale(.5)',opacity:.95},{transform:`scale(${z})`,opacity:0}],{duration:750,delay,easing:out}));
-  // Kleine Herzen spritzen heraus und sinken leicht ab
-  for(let i=0;i<22;i++){
-    const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('viewBox','0 0 24 24');e.setAttribute('class','hbit'+(i%3?'':' w'));
-    e.innerHTML='<path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.800c0 5.800-7.500 10.400-7.500 10.400z"/>';box.append(e);
-    const w=(i/22+R()*.04)*2*Math.PI,d=W*(.26+R()*.26),x=Math.cos(w)*d,y=Math.sin(w)*d,s=.5+R()*1.1,t=R()*80-40;
-    e.animate([{transform:T(0,0,.2),opacity:0},{transform:T(x*.55,y*.55,s,t*.5),opacity:1,offset:.22},{transform:T(x,y,s*.85,t),opacity:1,offset:.6},{transform:T(x*1.06,y+W*.1,0,t*1.8),opacity:0}],{duration:900+R()*350,delay:370+(i%2)*240,easing:out});
-  }
-  // Das Cover gibt beim Aufprall nach, der Knopf fängt das Herz am Ende auf
-  if(!S.fly)card.querySelector('img').animate([{transform:'none'},{transform:'scale(1.06)',offset:.3},{transform:'scale(1.015)',offset:.55},{transform:'scale(1.045)',offset:.75},{transform:'none'}],{duration:700,delay:330,easing:'ease-in-out'});
-  b.animate([{transform:'none'},{transform:'scale(.72)',offset:.12},{transform:'none',offset:.3},{transform:'none',offset:.86},{transform:'scale(1.32)',offset:.92},{transform:'none'}],{duration:1750,easing:'ease-out'});
-  a.finished.then(()=>setTimeout(()=>{if(n===popN){box.classList.remove('go');box.querySelectorAll('.hbit').forEach(x=>x.remove())}},200)).catch(()=>{});
-}
+  heartStop(0);const run=FX.run={};
+  await heartPrep(true);if(FX.run!==run)return;if(!H3.img){FX.run=null;return}
+  const D=Math.min(1.5,devicePixelRatio||1),w=innerWidth,h=innerHeight;
+  fxEls.forEach(e=>{e.getAnimations().forEach(a=>a.cancel());e.hidden=false});
+  fx.canvas.width=w*D;fx.canvas.height=h*D;fw.canvas.width=w/4;fw.canvas.height=h/4;fx.imageSmoothingQuality='high';$('#fxd').style.opacity=0;
+  const r=cover.getBoundingClientRect(),b=$('#likeBtn').getBoundingClientRect(),W=r.width;
+  const G={w,h,W,r,cx:r.left+W/2,cy:r.top+W/2,bx:b.left+b.width/2-r.left-W/2,by:b.top+b.height/2-r.top-W/2,k:W*.98/HH,top:scrollY};
+  const{dur,draw,pre}=make(G); run.warm=pre;let t0=0,warm=0;
+  const step=ts=>{
+    if(FX.run!==run)return;
+    if(warm<3){warm++;fx.globalAlpha=.02;for(const i of[...H3.img,...run.warm||[]])fx.drawImage(i,0,0,1,1);fx.globalAlpha=1;FX.raf=requestAnimationFrame(step);return}
+    t0||=ts;const t=(ts-t0)/1000;
+    if(t>=dur){FX.run=null;fxEls.forEach(e=>e.hidden=true);return}
+    fx.setTransform(1,0,0,1,0,0);fx.clearRect(0,0,fx.canvas.width,fx.canvas.height);fx.setTransform(D,0,0,D,0,(G.top-scrollY)*D);
+    draw(t);FX.raf=requestAnimationFrame(step)};
+  FX.raf=requestAnimationFrame(step)}
+// Herz in Schlagphase ph (0..1) zeichnen, weich zwischen den Bildern überblendet
+function drawHeart(ph,a=1){
+  let i=0;while(i<11&&ph>=HT[i+1])i++;const f=cl((ph-HT[i])/(HT[i+1]-HT[i])),I=H3.img;
+  fx.globalAlpha=a;fx.drawImage(I[ph>=HT[12]?0:i],-HW/2,-HH/2);
+  if(ph<HT[12]&&f>.02){fx.globalAlpha=a*f;fx.drawImage(I[(i+1)%12],-HW/2,-HH/2)}fx.globalAlpha=1}
+// Flug zwischen Herz-Knopf (u=0) und Covermitte (u=1)
+function flight(G,u,turn){const e=u,x=G.bx*(1-e),y=G.by*(1-e)-Math.sin(Math.PI*cl(e))*G.W*.1;fx.translate(x,y);fx.rotate(turn*(1-e));const s=.07+.93*e;fx.scale(s,s)}
+function sprite(w,h,f){const c=new OffscreenCanvas(w,h),x=c.getContext('2d');f(x);return c}
+function glow(x,y,r,c0,c1){const g=fx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,c0);g.addColorStop(1,c1);fx.fillStyle=g;fx.fillRect(x-r,y-r,2*r,2*r)}
+
+/* Liken: vier Herzschläge, rund 4,5 Sekunden; jeder Schlag schickt eine Farbwelle über den ganzen Monitor */
+const heartPop=()=>fxPlay(G=>{
+  const IN=.6,BEAT=.82,N=4,PUMP=N*BEAT,OUT=.6,LIFE=1.3,R=Math.hypot(Math.max(G.cx,G.w-G.cx),Math.max(G.cy,G.h-G.cy))*1.12,rnd=Math.random;
+  const amp=i=>i===N-1?1.35:1,front=a=>R*(1-(1-cl(a))**2.1);
+  // Blutzellen schießen bei jedem Schlag aus den offenen Gefäßen
+  const cell=sprite(48,48,x=>{const g=x.createRadialGradient(24,24,2,24,24,22);g.addColorStop(0,hc(.42));g.addColorStop(.45,hc(.52));g.addColorStop(.75,hc(.74));g.addColorStop(1,hc(.5));x.fillStyle=g;x.beginPath();x.arc(24,24,22,0,7);x.fill();x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.ellipse(16,12,7,3.5,-.7,0,7);x.fill()});
+  const spark=sprite(48,48,x=>{const g=x.createRadialGradient(24,24,0,24,24,24);g.addColorStop(0,'#fff');g.addColorStop(.18,hc(.88));g.addColorStop(.5,hc(.7,.35));g.addColorStop(1,hc(.7,0));x.fillStyle=g;x.fillRect(0,0,48,48)});
+  const open=[[182,42],[247,32],[322,42],[425,187],[440,302],[447,360],[108,145],[45,280],[45,335],[182,42],[247,32],[322,42]],P=[];
+  for(let i=0;i<N;i++)for(let j=0;j<30;j++){const o=open[j%12],x=(o[0]-HW/2)*G.k,y=(o[1]-HH/2)*G.k,a=Math.atan2(y,x)+(rnd()-.5)*.8,v=(350+rnd()*1100)*amp(i);
+    P.push({t:IN+i*BEAT+.2+rnd()*.12,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,s:j%5<2?5+rnd()*13:8+rnd()*20,c:j%5<2,r:rnd()*6,w:(rnd()-.5)*9,l:.9+rnd()*.7})}
+  // Anzeige-Elemente werden von der Welle kurz nach außen gedrückt
+  const ui=[...document.querySelectorAll('#clock,#date,header button,#title,#artist,#album,#upNext,.dock,.tabs')].map(e=>{const b=e.getBoundingClientRect(),x=b.left+b.width/2-G.cx,y=b.top+b.height/2-G.cy,d=Math.hypot(x,y)||1;return{e,x:x/d,y:y/d,d}}),img=card.querySelector('img');
+  const beat=i=>{const A=amp(i);
+    if(!S.fly)img.animate([{scale:1},{scale:1+.045*A,offset:.22},{scale:.995,offset:.6},{scale:1}],{duration:620,delay:130,easing:'ease-out'});
+    for(const u of ui){const delay=170+LIFE*1000*(1-(1-Math.min(.97,u.d/R))**(1/2.1)),p=11*A;
+      u.e.animate([{translate:'0 0',scale:1,easing:'cubic-bezier(.1,.7,.3,1)'},{translate:`${(u.x*p).toFixed(1)}px ${(u.y*p).toFixed(1)}px`,scale:1+.022*A,offset:.25,easing:'cubic-bezier(.4,0,.3,1)'},{translate:'0 0',scale:1}],{duration:560,delay})}};
+  let next=0;
+  $('#likeBtn').animate([{scale:1},{scale:.6,offset:.05},{scale:1,offset:.12},{scale:1,offset:.91},{scale:1.4,offset:.955},{scale:1}],{duration:(IN+PUMP+OUT)*1000+250});
+  return{dur:IN+PUMP+OUT+.05,draw(t){
+    const p=t-IN,end=IN+PUMP,o=t-end,k=Math.floor(p/BEAT),ph=p<0?0:(p%BEAT)/BEAT,on=p>=0&&k<N;
+    while(next<N&&p>=next*BEAT)beat(next++);
+    $('#fxd').style.opacity=sm(t/.5)*(.84-.2*sm((t-2)/2))*(1-sm(o/.6));
+    // Farbwellen
+    fw.globalCompositeOperation='copy';fw.fillStyle='transparent';fw.fillRect(0,0,1,1);fw.globalCompositeOperation='lighter';
+    for(let i=0;i<N;i++){const a=(p-i*BEAT-.17)/LIFE;if(a<=0||a>=1)continue;
+      const r=Math.max(8,front(a))/4,I=(1-a)**1.25*Math.min(1,a*12)*amp(i),g=fw.createRadialGradient(G.cx/4,G.cy/4,0,G.cx/4,G.cy/4,r),d=i%2?-.22:.06;
+      const J=Math.min(1,I*1.35);g.addColorStop(0,hc(.55,.22*I,2.2,d));g.addColorStop(.5,hc(.56,.42*I,2.2,d));g.addColorStop(.8,hc(.62,.8*J,2.2,d));g.addColorStop(.93,hc(.76,J,2,d));g.addColorStop(.965,hc(.78,.7*J,2,d));g.addColorStop(1,hc(.6,0,2.2,d));
+      fw.fillStyle=g;fw.fillRect(0,0,fw.canvas.width,fw.canvas.height)}
+    const v=on?Math.sin(Math.PI*cl((ph-.12)/.42))**1.5*amp(k):0,ia=sm(t/.2)*(1-sm((o-.42)/.2)),fly=p<0?back(t/IN):1-sm(o/OUT)**1.4;
+    fx.save();fx.translate(G.cx,G.cy);
+    fx.globalAlpha=ia*cl(fly);glow(0,0,G.W*(.62+.14*v),hc(.62,.55+.35*v),hc(.5,0));
+    fx.save();flight(G,fly,-.7);fx.rotate(on?Math.sin(p*1.1)*.025:0);const z=G.k*(1+.035*sm(p/PUMP));fx.scale(z,z);
+    drawHeart(on?ph:0,ia);
+    // beim Zusammenziehen glüht das Herz von innen
+    if(v>.02){fx.globalCompositeOperation='lighter';drawHeart(ph,.38*v);fx.globalCompositeOperation='source-over'}
+    fx.restore();
+    for(const q of P){const a=t-q.t;if(a<=0||a>q.l)continue;const m=(1-Math.exp(-1.9*a))/1.9,u=a/q.l,s=q.s*(1-.4*u),x=q.x+q.vx*m,y=q.y+q.vy*m+40*a*a;
+      fx.globalAlpha=Math.min(1,a*14)*(1-u*u);
+      if(q.c){fx.save();fx.translate(x,y);fx.rotate(q.r);fx.scale(1,.35+.65*Math.abs(Math.cos(q.r+q.w*a)));fx.drawImage(cell,-s/2,-s/2,s,s);fx.restore()}else fx.drawImage(spark,x-s/2,y-s/2,s,s)}
+    fx.restore();fx.globalAlpha=1}}});
+
+/* Entfernen: fünf Schnitte mit dem Katana, das Herz blutet, zerfällt und fällt; alles endet an der Unterkante des Covers */
+const CUTS=[[235,335,38,1,1.08],[245,420,-22,-1,1.36],[262,330,104,1,1.57],[205,300,-57,1,1.73],[240,215,9,-1,1.86]].map(([x,y,a,dir,t],i)=>({x:x-HW/2,y:y-HH/2,c:Math.cos(a*Math.PI/180),s:Math.sin(a*Math.PI/180),dir,t,len:i?.2:.26}));
+const katana=()=>sprite(1300,110,x=>{
+  const L=1000,X0=280,cy=u=>28+30*(1-(2*u-1)**2),line=(o,from=0,to=1)=>{for(let i=0;i<=40;i++){const u=from+(to-from)*i/40;x.lineTo(X0+u*L,cy(u)+o(u))}},th=u=>34-7*u;
+  const body=()=>{x.beginPath();line(()=>0,0,.965);x.quadraticCurveTo(X0+L*.99,cy(.985)+3,X0+L,cy(1)+th(1)*.75);x.quadraticCurveTo(X0+L*.97,cy(.97)+th(.97)+1,X0+L*.94,cy(.94)+th(.94));line(th,.94,0);x.closePath()};
+  body();x.save();x.clip();
+  for(let i=0;i<=100;i++){const u=i/100,g=x.createLinearGradient(0,cy(u),0,cy(u)+th(u));g.addColorStop(0,'#39424c');g.addColorStop(.1,'#8d9aa6');g.addColorStop(.36,'#c9d3db');g.addColorStop(.4,'#4d5863');g.addColorStop(.46,'#a9b6c1');g.addColorStop(.7,'#dfe8ee');g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(X0+u*L-1,0,L/100+2,110)}
+  // Hamon, die wellige Härtelinie
+  x.fillStyle='rgba(255,255,255,.75)';x.beginPath();line(u=>th(u)*.74+Math.sin(u*95)*2.2+Math.sin(u*41)*2);line(u=>th(u)+3,1,0);x.fill();
+  x.globalCompositeOperation='overlay';const g=x.createLinearGradient(X0,0,X0+L,0);for(let i=0;i<=8;i++)g.addColorStop(i/8,i%2?hc(.8,.6):'rgba(255,255,255,.1)');x.fillStyle=g;x.fillRect(X0,0,L,110);x.restore();
+  x.fillStyle='#d8b46a';x.fillRect(X0-16,cy(0)-1,22,th(0)+2);x.fillStyle='#1c1a1c';x.fillRect(X0-25,cy(0)-20,10,th(0)+40);
+  x.fillStyle='#151216';x.beginPath();x.roundRect(8,cy(0)-1,X0-32,th(0)+2,9);x.fill();x.fillStyle=hc(.5);for(let i=0;i<9;i++){x.beginPath();const a=26+i*25;x.moveTo(a,cy(0)+th(0)/2-8);x.lineTo(a+9,cy(0)+th(0)/2);x.lineTo(a,cy(0)+th(0)/2+8);x.lineTo(a-9,cy(0)+th(0)/2);x.fill()}});
+function heartPieces(){
+  let A=[{p:[[-240,-344],[240,-344],[240,344],[-240,344]],e:[0,0,0,0]}];
+  for(const c of CUTS){const B=[],f=q=>-(q[0]-c.x)*c.s+(q[1]-c.y)*c.c;
+    for(const{p,e}of A)for(const sg of[1,-1]){const q=[],k=[];
+      p.forEach((a,i)=>{const b=p[(i+1)%p.length],u=f(a)*sg,v=f(b)*sg;
+        if(u>=0){q.push(a);k.push(e[i])}
+        if(u>=0!==v>=0){const m=u/(u-v),z=[a[0]+(b[0]-a[0])*m,a[1]+(b[1]-a[1])*m];q.push(z);k.push(u>=0?1:e[i])}});
+      if(q.length>2)B.push({p:q,e:k})}
+    A=B}
+  const d=H3.src[0].data,al=(x,y)=>d[((Math.round(y+344)*HW+Math.round(x+240))*4)+3]||0;
+  return A.map(({p,e})=>{
+    const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.floor(Math.min(...xs))-2,y0=Math.floor(Math.min(...ys))-2,w=Math.ceil(Math.max(...xs))-x0+3,h=Math.ceil(Math.max(...ys))-y0+3;
+    const path=new Path2D();p.forEach((q,i)=>path[i?'lineTo':'moveTo'](q[0],q[1]));path.closePath();
+    let n=0,sx=0,sy=0;const tc=fx;for(let y=y0+2;y<y0+h;y+=7)for(let x=x0+2;x<x0+w;x+=7)if(x>-240&&x<240&&y>-344&&y<344&&al(x,y)>128){tc.save();tc.setTransform(1,0,0,1,0,0);const i=tc.isPointInPath(path,x,y);tc.restore();if(i){n++;sx+=x;sy+=y}}
+    if(n<3)return null;sx/=n;sy/=n;
+    const img0=sprite(w,h,c=>{c.translate(-x0,-y0);c.fill(path);c.lineWidth=1.2;c.stroke(path);c.globalCompositeOperation='source-in';c.drawImage(H3.img[0],-240,-344)}),img=sprite(w,h,c=>{c.drawImage(img0,0,0);c.translate(-x0,-y0);
+      // Schnittflächen: dunkles Blut, darüber helles Fleisch an der Kante
+      c.globalCompositeOperation='source-atop';c.lineCap='round';
+      for(const[lw,col]of[[11,hc(.2,.7)],[6,hc(.38,.95)],[2,hc(.8,.5,1.2)]]){c.lineWidth=lw;c.strokeStyle=col;c.beginPath();p.forEach((a,i)=>{if(!e[i])return;const b=p[(i+1)%p.length];c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])});c.stroke()}});
+    return{img,img0,x0,y0,x:sx,y:sy,side:CUTS.map(c=>-(sx-c.x)*c.s+(sy-c.y)*c.c>0?1:-1)}}).filter(Boolean)}
+const heartBreak=()=>fxPlay(G=>{
+  const rnd=Math.random,IN=.7,WEAK=2.2,FALL=2.62,END=4.4,k=G.k,bot=G.W/2,GR=2500,PC=heartPieces(),kat=katana();
+  const d=H3.src[0].data,al=(x,y)=>x>-240&&x<240&&y>-344&&y<344?d[((Math.round(y+344)*HW+Math.round(x+240))*4)+3]:0;
+  // unterste Stücke fallen zuerst
+  PC.sort((a,b)=>b.y-a.y).forEach((q,i)=>{q.t=FALL+i*.035+rnd()*.03;q.vx=q.x*(.9+rnd()*.6)+(rnd()-.5)*70;q.vy=-60-rnd()*130;q.w=(rnd()-.5)*4.4});
+  const DR=[],SP=[];
+  CUTS.forEach((c,i)=>{const L=[];for(let s=-330;s<=330;s+=6){const x=c.x+c.c*s,y=c.y+c.s*s;if(al(x,y)>200)L.push([x*k,y*k])}if(!L.length)return;
+    for(let j=0;j<7;j++){const[x,y]=L[Math.min(L.length-1,(j+rnd())/7*L.length|0)];DR.push({x,y,t:c.t+.04+rnd()*.5,v:50+rnd()*150,w:4.5+rnd()*rnd()*12,a:rnd()*7,b:rnd()*7})}
+    for(let j=0;j<26;j++){const[x,y]=L[rnd()*L.length|0],v=(150+rnd()*850)*c.dir,n=(rnd()-.5)*420;SP.push({x,y,t:c.t+rnd()*.05,vx:c.c*v-c.s*n,vy:c.s*v+c.c*n-170,r:.8+rnd()*rnd()*4})}
+    // schwacher letzter Schlag drückt noch einmal Blut heraus
+    for(let j=0;j<7;j++){const[x,y]=L[rnd()*L.length|0],n=rnd()<.5?-1:1,v=120+rnd()*330;SP.push({x,y,t:WEAK+.06+rnd()*.08,vx:-c.s*n*v,vy:c.c*n*v-200,r:.8+rnd()*2.6})}});
+  for(const q of PC)for(let j=0;j<6;j++)SP.push({x:q.x*k+(rnd()-.5)*40,y:q.y*k+(rnd()-.5)*40,t:q.t+rnd()*.15,vx:q.vx*k+(rnd()-.5)*160,vy:q.vy*k-rnd()*160,r:.8+rnd()*2.4});
+  const dark=hc(.27,1,2.2,-.08),mid=hc(.43,1,2.2),lite=hc(.82,.6,1.3),img=card.querySelector('img');let hit=0;
+  $('#likeBtn').animate([{scale:1},{scale:.6,offset:.3},{scale:1.06,offset:.7},{scale:1}],{duration:420,easing:'ease-out'});
+  return{dur:END,pre:[kat,...PC.flatMap(q=>[q.img,q.img0])],draw(t){
+    $('#fxd').style.opacity=sm(t/.5)*.86*(1-sm((t-3.6)/.7));
+    while(hit<5&&t>=CUTS[hit].t){const c=CUTS[hit++],x=c.c*c.dir*9,y=c.s*c.dir*9;if(!S.fly)img.animate([{translate:'0 0',scale:1.03},{translate:`${x}px ${y}px`,scale:1.03,offset:.15},{translate:`${-x*.5}px ${-y*.5}px`,scale:1.03,offset:.45},{translate:'0 0',scale:1}],{duration:240})}
+    fx.save();fx.translate(G.cx,G.cy);
+    // Alles Stoffliche bleibt im Cover
+    fx.save();fx.beginPath();fx.roundRect(-G.W/2,-G.W/2,G.W,G.W,18);fx.clip();
+    let sx=0,sy=0;for(const c of CUTS){const a=t-c.t;if(a>0&&a<.3){const m=9*(1-a/.3)**2*Math.cos(a*75);sx+=c.c*c.dir*m;sy+=c.s*c.dir*m}}
+    const weak=Math.sin(Math.PI*cl((t-WEAK)/.3)),cut=t>=CUTS[0].t,zoom=1+.05*sm((t-.9)/1.5);
+    const gl=sm(t/.4)*(1-sm((t-FALL)/.5));if(gl>0){fx.globalAlpha=gl;glow(0,0,G.W*.6,hc(.5,.55+.3*weak),hc(.4,0));fx.globalAlpha=1}
+    fx.save();fx.translate(sx,sy);
+    if(!cut){fx.save();flight(G,back(t/IN),-.7);fx.scale(k*zoom,k*zoom);drawHeart(cl((t-IN+.06)/.75),sm(t/.15));fx.restore()}
+    else for(const q of PC){
+      let ox=0,oy=0;CUTS.forEach((c,i)=>{const a=t-c.t;if(a<=0)return;const g=q.side[i]*(3.2*outE(a/.12)+3.5*weak+5*sm((t-WEAK-.1)/.4)),sl=q.side[i]*c.dir*(2.5*outE(a/.2)+7*sm((t-WEAK-.1)/.4));ox+=-c.s*g+c.c*sl*.5;oy+=c.c*g+c.s*sl*.5});
+      const a=Math.max(0,t-q.t),x=(q.x+ox+q.vx*a)*k*zoom,y=(q.y+oy+q.vy*a)*k*zoom+.5*GR*a*a;if(y>bot+G.W*.4)continue;
+      fx.save();fx.translate(x,y);fx.rotate(q.w*a);const z=k*zoom*(1+.02*weak);fx.scale(z,z);const ea=sm((t-WEAK)/.4);if(ea<1)fx.drawImage(q.img0,q.x0-q.x,q.y0-q.y);if(ea>0){fx.globalAlpha=ea;fx.drawImage(q.img,q.x0-q.x,q.y0-q.y);fx.globalAlpha=1}fx.restore()}
+    fx.restore();
+    // Blut läuft aus den Schnitten nach unten
+    const pool=new Path2D(),body=new Path2D(),hi=new Path2D(),f=Math.max(0,t-FALL-.05);
+    // Lache an der Unterkante des Covers
+    const lv=G.W*.1*sm((t-1.7)/1.7)*(1-sm((t-3.6)/.7)),top=bot-lv;
+    if(lv>.5){const Y=x=>top-Math.sin(x*.035+t*5)*2.4-Math.sin(x*.016-t*3.1)*3.2;pool.moveTo(-G.W/2,bot+5);for(let i=0;i<=24;i++){const x=-G.W/2+G.W*i/24;pool.lineTo(x,Y(x));hi[i?'lineTo':'moveTo'](x,Y(x)+1.5)}pool.lineTo(G.W/2,bot+5);pool.closePath()}
+    for(const q of DR){const a=t-q.t;if(a<=0)continue;
+      const wob=y=>q.x+Math.sin(y*.021+q.a)*4+Math.sin(y*.05+q.b)*1.6,y1=q.y+q.v*(a+.8*a*a)+900*f*f,y0=q.y+1500*f*f,w=q.w*Math.min(1,a*5);if(y0>bot+10)continue;
+      const yy=Math.min(y1,bot+12),n=9,P=[];for(let j=0;j<=n;j++){const u=j/n;P.push([y0+(yy-y0)*u,w*(.32+.22*u+.5*u**7)])}
+      body.moveTo(wob(y0)-P[0][1],y0);for(const[y,r]of P)body.lineTo(wob(y)-r,y);
+      body.arc(wob(yy),yy,P[n][1],Math.PI,0,true);for(let j=n;j>=0;j--)body.lineTo(wob(P[j][0])+P[j][1],P[j][0]);body.closePath();
+      if(w>5&&P[7][0]<top-4){hi.moveTo(wob(P[7][0])-P[7][1]*.35,P[7][0]);hi.lineTo(wob(P[8][0])-P[8][1]*.4,P[8][0])}}
+    const fade=1-sm((t-3.85)/.5);fx.globalAlpha=fade;
+    const g=fx.createLinearGradient(0,-G.W*.3,0,bot);g.addColorStop(0,dark);g.addColorStop(.75,mid);g.addColorStop(1,dark);
+    fx.fillStyle=g;fx.fill(body);fx.fill(pool);fx.strokeStyle=lite;fx.lineWidth=1.3;fx.lineCap='round';fx.stroke(hi);
+    // Spritzer
+    fx.strokeStyle=mid;for(const q of SP){const a=t-q.t;if(a<=0||a>1.3)continue;const x=q.x+q.vx*a,y=q.y+q.vy*a+800*a*a;if(y>bot+20)continue;fx.lineWidth=q.r*2;fx.beginPath();fx.moveTo(x-q.vx*.02,y-(q.vy+1600*a)*.02);fx.lineTo(x,y);fx.stroke()}
+    fx.restore();
+    // Klinge und Lichtspur gehen über den ganzen Monitor
+    for(const c of CUTS){const a=t-c.t,X=c.x*k,Y=c.y*k;
+      const u=a/c.len+.5;if(u>0&&u<1.25)for(let j=4;j>=0;j--){const v=u-j*.045;if(v<=0||v>=1)continue;
+        const s=(v-.5)*2.5*G.h*(.55+.45*Math.abs(2*v-1));fx.save();fx.translate(X+c.c*c.dir*s,Y+c.s*c.dir*s);fx.rotate(Math.atan2(c.s*c.dir,c.c*c.dir)+(v-.5)*.16);fx.globalAlpha=j?.16:1;fx.drawImage(kat,-820,-48);fx.restore()}
+      if(a>-.02&&a<.34){const f=1-cl(a/.34),L=G.h*1.1;fx.save();fx.translate(X,Y);fx.rotate(Math.atan2(c.s,c.c));fx.globalCompositeOperation='lighter';
+        for(const[w,col]of[[26,hc(.7,.28*f)],[9,hc(.88,.6*f,1)],[3.2,`rgba(255,255,255,${f})`]]){fx.fillStyle=col;fx.beginPath();fx.moveTo(-L,0);fx.quadraticCurveTo(0,-w*f,L,0);fx.quadraticCurveTo(0,w*f,-L,0);fx.fill()}fx.restore()}}
+    fx.restore();fx.globalAlpha=1}}});
+// Nach einem Songwechsel die neuen Farben in Ruhe vorbereiten
+let hpT=0;const heartSoon=(ms=1800)=>{clearTimeout(hpT);hpT=setTimeout(()=>{if(FX.run)heartSoon();else heartPrep()},ms)};
+// Wer währenddessen etwas anderes bedient, muss nicht warten
+document.addEventListener('pointerdown',e=>{if(FX.run&&!e.target.closest('#likeBtn'))heartStop(260)},true);
 $('#likeBtn').addEventListener('click',e=>{e.stopPropagation();toggleLike()});
 
 /* ---------- Wischen & Doppeltippen auf dem Cover ---------- */
