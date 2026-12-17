@@ -99,10 +99,23 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 #likeBtn svg{width:1.7rem;height:1.7rem}
 #likeBtn.on{color:var(--acc)}
 #likeBtn.on svg{fill:currentColor}
-#bigHeart{z-index:2;position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;opacity:0}
-#bigHeart svg{width:32%;height:32%;fill:#fff;stroke:none;filter:drop-shadow(0 .5rem 1.5rem rgba(0,0,0,.4))}
-#bigHeart.go{animation:heart .8s ease-out}
-@keyframes heart{0%{opacity:0;transform:scale(.6)}25%{opacity:.95;transform:scale(1.08)}60%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1)}}
+/* Herz-Animation im Cover: fliegt vom Knopf in die Mitte, schlägt, zerstäubt in kleine Herzen und kehrt in den Knopf zurück */
+#bigHeart{--hc:oklch(from var(--acc) .7 calc(c*1.9) h);z-index:2;position:absolute;inset:0;border-radius:1.1rem;overflow:hidden;pointer-events:none;visibility:hidden}
+#bigHeart.go{visibility:visible}
+#bigHeart>*{position:absolute;left:50%;top:50%}
+.hdim{left:0!important;top:0!important;width:100%;height:100%;background:radial-gradient(circle at 50% 50%,color-mix(in oklab,var(--hc) 60%,transparent),rgba(0,0,0,.62) 70%);opacity:0}
+.hring{width:40%;aspect-ratio:1;margin:-20% 0 0 -20%;border-radius:50%;border:.3rem solid #fff;opacity:0}
+.hring.b{border-color:var(--hc)}
+.hmain{width:44%;margin:-22% 0 0 -22%;opacity:0;filter:drop-shadow(0 .8rem 1.4rem rgba(0,0,0,.45));overflow:visible}
+.hbit{width:9%;margin:-4.5% 0 0 -4.5%;opacity:0;fill:var(--hc);will-change:transform}
+.hbit.w{fill:#fff}
+/* Zerbrechen: zwei Hälften mit gezackter Bruchkante, der Rand des Covers schneidet sie beim Fallen ab */
+.hhalf{width:44%;margin:-22% 0 0 -22%;filter:drop-shadow(0 .6rem 1rem rgba(0,0,0,.45));will-change:transform;opacity:0}
+.hhalf svg{display:block;width:100%;overflow:visible}
+.hhalf.l svg{clip-path:polygon(0 0,50% 0,50% 31%,43% 41%,56% 51%,44% 62%,54% 72%,50% 82%,50% 100%,0 100%)}
+.hhalf.r svg{clip-path:polygon(100% 0,50% 0,50% 31%,43% 41%,56% 51%,44% 62%,54% 72%,50% 82%,50% 100%,100% 100%)}
+.hcrack{width:44%;margin:-22% 0 0 -22%;fill:none;stroke:#1a0f0c;stroke-width:.5;stroke-linejoin:round;stroke-linecap:round;opacity:0}
+.hcrack path{stroke-dasharray:1;stroke-dashoffset:1}
 .meta{position:relative;width:min(86vw,100%);text-align:center}
 .meta.in{animation:rise .5s cubic-bezier(.2,.8,.2,1)}
 #title{font-weight:800;font-size:2.3rem;line-height:1.08;letter-spacing:-.02em;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -119,7 +132,9 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
     <div id="bloom"></div>
     <div class="card3 act"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
     <div class="card3"><img alt="" draggable="false"><div class="shade"></div><div class="glare"></div></div>
-    <div id="bigHeart"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/></svg></div>
+    <div id="bigHeart"><div class="hdim"></div><div class="hring"></div><div class="hring b"></div>
+      <svg class="hmain" viewBox="0 0 24 24"><defs><linearGradient id="hg" x1="0" y1="0" x2=".35" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".38" style="stop-color:color-mix(in oklab,var(--hc),white 30%)"/><stop offset="1" style="stop-color:var(--hc)"/></linearGradient><linearGradient id="hs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+        <path fill="url(#hg)" stroke="#fff" stroke-opacity=".85" stroke-width=".28" d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/><path fill="url(#hs)" d="M8.6 6.7c-1.9 0-3.3 1.5-3.3 3.3 0 .9.2 1.7.5 2.4.3-2.4 2-4 4.700-4.300-.5-.9-1.200-1.400-1.900-1.400z"/></svg></div>
     <button id="likeBtn" class="glass" aria-label="Song liken" hidden><svg class="i" viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.8c0 5.8-7.5 10.4-7.5 10.4z"/></svg></button>
   </div>
   <div class="meta" id="meta">
@@ -267,7 +282,7 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 
 <script>
 {
-const VERSION='2.5 · 17.12.2026';
+const VERSION='2.7 · 17.12.2026';
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
@@ -477,7 +492,7 @@ const hold=(c,x)=>{c.style.transform=pose(x);c.querySelector('.shade').style.opa
 const META=['#title','#artist','#album'];
 function flyOut(dir){
   if(REDUCE.matches)return;
-  const n=++flyN,c=card,x0=where(c);cover.classList.remove('in');still(c);
+  heartStop();const n=++flyN,c=card,x0=where(c);cover.classList.remove('in');still(c);
   const to=dir*OUT(),a=glide(c,s=>x0+(to-x0)*Math.pow(s,1.5),400);
   $('#likeBtn').animate([{opacity:getComputedStyle($('#likeBtn')).opacity,transform:'none'},{opacity:0,transform:'scale(.6)'}],{duration:140,fill:'forwards',id:'fly'});
   META.forEach(q=>{$(q).style.transform='';$(q).style.opacity=''});
@@ -571,6 +586,8 @@ function render(){
 }
 // Bei jedem Songwechsel: Warteschlange (für „Danach“) und Herz-Status holen
 async function onTrack(st){
+  // „Danach“ sofort weiterrücken, nicht erst wenn Spotify die neue Liste schickt
+  const k=S.queue.slice(0,3).findIndex(t=>t.uri===st.uri);if(k>=0){S.queue=S.queue.slice(k+1);showNext()}
   if(S.busy)S.qwait=true;else loadQueue();
   const tr=/^spotify:track:/.test(st.uri);$('#likeBtn').hidden=!tr;setLikeUi(false);
   if(hasLib()&&tr){try{const on=await S.b.isLiked(st.uri);if(S.st?.uri===st.uri)setLikeUi(on)}catch(e){}}
@@ -655,7 +672,7 @@ async function toggleLike(force){
   const st=S.st;if(!S.b||!st||st.idle||!/^spotify:track:/.test(st.uri))return;
   if(!hasLib()){toast('Für das Herz einmal neu mit Spotify verbinden');openSet();return}
   const on=force??!S.liked;if(on===S.liked&&force)return heartPop();
-  setLikeUi(on);if(on)heartPop();
+  setLikeUi(on);if(on)heartPop();else heartBreak();
   try{await S.b.setLiked(st.uri,on);S.plCache=null;toast(on?'Zu Lieblingssongs hinzugefügt':'Aus Lieblingssongs entfernt')}
   catch(e){if(S.st?.uri===st.uri)setLikeUi(!on);fail(e)}
 }
@@ -684,7 +701,76 @@ function skip(d){
   if(opt){if(d>0){S.hist=S.hist.slice(-30).concat(me);S.queue=S.queue.slice(1)}else S.queue=[me,...S.queue];showNext()}else S.skip=null;
   act(guard(async()=>{await(d>0?S.b.next():S.b.prev());if(d<0&&!opt)setTimeout(poll,120)}),opt);
 }
-function heartPop(){replay($('#bigHeart'),'go')}
+let popN=0;
+function heartStop(){popN++;const x=$('#bigHeart');x.getAnimations({subtree:true}).forEach(a=>a.cancel());x.classList.remove('go');x.querySelectorAll('.hbit,.hhalf,.hcrack').forEach(e=>e.remove())}
+// Entfernen: Herz kommt aus dem Knopf, bekommt einen Riss, zerbricht, und beide Hälften fallen unten aus dem Cover
+function heartBreak(){
+  heartStop();if(REDUCE.matches)return;
+  const n=popN,box=$('#bigHeart'),W=cover.offsetWidth,b=$('#likeBtn'),R=Math.random,SNAP=780;
+  box.classList.add('go');
+  const bx=b.offsetLeft+b.offsetWidth/2-W/2,by=b.offsetTop+b.offsetHeight/2-W/2,T=(x,y,s,d=0)=>`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${d.toFixed(1)}deg) scale(${s})`;
+  box.querySelector('.hdim').animate([{opacity:0},{opacity:.95,offset:.2},{opacity:.95,offset:.62},{opacity:0}],{duration:1950});
+  // Ganzes Herz: hereinfliegen, dann zittern, während der Riss wächst
+  const main=box.querySelector('.hmain'),sh=[...Array(8).keys()].map(i=>({transform:T((i%2?1:-1)*W*.004*(1+i*.35),0,1,(i%2?1:-1)*(1+i*.45)),opacity:1,offset:.5+i*.06}));
+  main.animate([{transform:T(bx,by,.12,20),opacity:0,easing:'cubic-bezier(.3,0,.4,1)'},{transform:T(bx*.6,by*.15,.6,-12),opacity:1,offset:.2,easing:'cubic-bezier(.3,.3,.3,1)'},{transform:T(0,0,1.08),opacity:1,offset:.38,easing:'ease-in-out'},...sh,{transform:T(0,0,1.05),opacity:1}],{duration:SNAP,fill:'backwards'});
+  box.insertAdjacentHTML('beforeend','<svg class="hcrack" viewBox="0 0 24 24"><path pathLength="1" d="M12 7.4L10.3 9.8 13.4 12.2 10.6 14.900 13 17.3 12 20.300"/></svg>');
+  const cr=box.querySelector('.hcrack');cr.animate([{opacity:1,transform:T(0,0,1)},{opacity:1,transform:T(0,0,1.05)}],{duration:SNAP*.5,delay:SNAP*.5});
+  cr.firstChild.animate([{strokeDashoffset:1},{strokeDashoffset:.55,offset:.35},{strokeDashoffset:.5,offset:.55},{strokeDashoffset:0}],{duration:SNAP*.5,delay:SNAP*.5,fill:'both'});
+  // Beide Hälften: kurz auseinanderklappen, dann mit echter Fallkurve und eigener Drehung nach unten
+  const art2=[...main.querySelectorAll('path')].map(p=>p.outerHTML).join(''),fall=[];
+  [['l',-1,0,1180,-38],['r',1,90,1120,52]].forEach(([k,side,lag,ms,spin])=>{
+    const e=document.createElement('div');e.className='hhalf '+k;e.innerHTML=`<svg viewBox="0 0 24 24">${art2}</svg>`;box.append(e);
+    const K=[...Array(25).keys()].map(i=>{const t=i/24,u=Math.max(0,t-lag/ms);
+      const x=side*W*(.035*Math.min(1,t*7)+.13*u),y=-W*.16*u+W*1.02*u*u;
+      return{transform:T(x,y,1.05,side*5*Math.min(1,t*7)+spin*u*u*1.3),opacity:1}});
+    fall.push(e.animate(K,{duration:ms,delay:SNAP}));
+  });
+  // Splitter an der Bruchkante, ebenfalls mit Schwerkraft
+  for(let i=0;i<14;i++){
+    const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('viewBox','0 0 24 24');e.setAttribute('class','hbit'+(i%3?'':' w'));
+    e.innerHTML=`<path d="M${4+R()*6} ${3+R()*5}L${15+R()*6} ${7+R()*5} ${9+R()*6} ${16+R()*5}z"/>`;box.append(e);
+    const vx=(R()-.5)*W*.75,vy=-W*(.1+R()*.4),y0=(R()-.5)*W*.26,s=.25+R()*.5,sp=(R()-.5)*900;
+    e.animate([...Array(17).keys()].map(j=>{const t=j/16;return{transform:T(vx*t,y0+vy*t+W*1.15*t*t,s,sp*t),opacity:t<.75?1:(1-t)*4}}),{duration:950+R()*250,delay:SNAP});
+  }
+  // Das Cover zuckt beim Bruch, der Knopf sackt kurz zusammen
+  if(!S.fly)card.querySelector('img').animate([{transform:'none'},{transform:'translateX(-1.2%) scale(1.03)',offset:.2},{transform:'translateX(1%) scale(1.03)',offset:.45},{transform:'translateX(-.5%) scale(1.015)',offset:.7},{transform:'none'}],{duration:320,delay:SNAP});
+  b.animate([{transform:'none'},{transform:'scale(.7)',offset:.3},{transform:'scale(1.08)',offset:.7},{transform:'none'}],{duration:420,easing:'ease-out'});
+  Promise.all(fall.map(a=>a.finished)).then(()=>{if(n===popN)setTimeout(()=>{if(n===popN)heartStop()},80)}).catch(()=>{});
+}
+function heartPop(){
+  const box=$('#bigHeart'),n=++popN,W=cover.offsetWidth,b=$('#likeBtn'),R=Math.random;
+  box.getAnimations({subtree:true}).forEach(a=>a.cancel());box.querySelectorAll('.hbit,.hhalf,.hcrack').forEach(x=>x.remove());
+  if(REDUCE.matches)return;
+  box.classList.add('go');
+  // Startpunkt: Mitte des Herz-Knopfs, gemessen ab der Mitte des Covers
+  const bx=b.offsetLeft+b.offsetWidth/2-W/2,by=b.offsetTop+b.offsetHeight/2-W/2,T=(x,y,s,d=0)=>`translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s}) rotate(${d}deg)`;
+  const q=s=>box.querySelector(s),out='cubic-bezier(.15,.8,.3,1)';
+  q('.hdim').animate([{opacity:0},{opacity:1,offset:.22},{opacity:.9,offset:.68},{opacity:0}],1500);
+  // Bogenflug zur Mitte, zwei Herzschläge, zurück in den Knopf
+  const a=q('.hmain').animate([
+    {transform:T(bx,by,.12,25),opacity:0,easing:'cubic-bezier(.3,0,.5,1)'},
+    {transform:T(bx*.72,by*.2,.45,-22),opacity:1,offset:.12,easing:'cubic-bezier(.3,.3,.3,1)'},
+    {transform:T(0,0,1.22,6),opacity:1,offset:.27,easing:'ease-in-out'},
+    {transform:T(0,0,.9,-3),opacity:1,offset:.36,easing:'ease-in-out'},
+    {transform:T(0,0,1.16,0),opacity:1,offset:.45,easing:'ease-in-out'},
+    {transform:T(0,0,1,0),opacity:1,offset:.54},
+    {transform:T(0,0,1.04,0),opacity:1,offset:.68,easing:'cubic-bezier(.6,0,.8,.4)'},
+    {transform:T(bx*.5,by*.25,.6,14),opacity:1,offset:.86,easing:'cubic-bezier(.4,.2,.8,.8)'},
+    {transform:T(bx,by,.14,0),opacity:.2}],{duration:1500,fill:'backwards'});
+  // Druckwellen im Takt der Schläge
+  [['.hring',380,2.6],['.hring.b',650,3.1]].forEach(([s,delay,z])=>q(s).animate([{transform:'scale(.5)',opacity:.95},{transform:`scale(${z})`,opacity:0}],{duration:750,delay,easing:out}));
+  // Kleine Herzen spritzen heraus und sinken leicht ab
+  for(let i=0;i<22;i++){
+    const e=document.createElementNS('http://www.w3.org/2000/svg','svg');e.setAttribute('viewBox','0 0 24 24');e.setAttribute('class','hbit'+(i%3?'':' w'));
+    e.innerHTML='<path d="M12 20.5s-7.5-4.6-7.5-10.4A4.3 4.3 0 0 1 12 7.3a4.3 4.3 0 0 1 7.5 2.800c0 5.800-7.500 10.400-7.500 10.400z"/>';box.append(e);
+    const w=(i/22+R()*.04)*2*Math.PI,d=W*(.26+R()*.26),x=Math.cos(w)*d,y=Math.sin(w)*d,s=.5+R()*1.1,t=R()*80-40;
+    e.animate([{transform:T(0,0,.2),opacity:0},{transform:T(x*.55,y*.55,s,t*.5),opacity:1,offset:.22},{transform:T(x,y,s*.85,t),opacity:1,offset:.6},{transform:T(x*1.06,y+W*.1,0,t*1.8),opacity:0}],{duration:900+R()*350,delay:370+(i%2)*240,easing:out});
+  }
+  // Das Cover gibt beim Aufprall nach, der Knopf fängt das Herz am Ende auf
+  if(!S.fly)card.querySelector('img').animate([{transform:'none'},{transform:'scale(1.06)',offset:.3},{transform:'scale(1.015)',offset:.55},{transform:'scale(1.045)',offset:.75},{transform:'none'}],{duration:700,delay:330,easing:'ease-in-out'});
+  b.animate([{transform:'none'},{transform:'scale(.72)',offset:.12},{transform:'none',offset:.3},{transform:'none',offset:.86},{transform:'scale(1.32)',offset:.92},{transform:'none'}],{duration:1750,easing:'ease-out'});
+  a.finished.then(()=>setTimeout(()=>{if(n===popN){box.classList.remove('go');box.querySelectorAll('.hbit').forEach(x=>x.remove())}},200)).catch(()=>{});
+}
 $('#likeBtn').addEventListener('click',e=>{e.stopPropagation();toggleLike()});
 
 /* ---------- Wischen & Doppeltippen auf dem Cover ---------- */
