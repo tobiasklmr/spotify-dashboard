@@ -184,7 +184,12 @@ function card(){screen('pay',`<h2>Fantasiekarte hinhalten</h2><div class="term">
   later(()=>{$('.term div').textContent='Bitte warten …'},1900);later(()=>{$('.term div').innerHTML='Geschmack<br>genehmigt';$('.kc').style.animation='none'},3300);later(done,4500)}
 function done(){nr=10+Math.floor(Math.random()*89);const z=new Date();wait=30;
   screen('done red',`<div><p style="margin:0;font-size:1.3rem;font-weight:600">Deine Nummer</p><div class="num">${nr}</div><span class="stat">Wird zubereitet …</span></div><div class="slot"><div class="bon">${logo('#27251f')}<div><span>${wo}</span><span>${z.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})}</span></div><hr>${cart.map(i=>`<div><span>${i.q}× ${i.name}</span><span>${eur(i.p*i.q)}</span></div>`).join('')}<hr><div><b>Summe</b><b>${eur(sum())}</b></div><div><span>Bezahlt</span><span>€ 0,00</span></div><hr>Das war nur Spaß. Es wurde nichts bestellt, der Hunger ist aber echt.</div></div><button class="go" data-a="again" style="color:#27251f;width:min(27rem,84vw)">Neue Bestellung</button>`);
-  later(()=>{const s=$('.stat');s.textContent='Abholbereit!';s.classList.add('ok');$('.num').animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:500,easing:'ease-out'})},7000)}
+  later(()=>{const s=$('.stat');s.textContent='Abholbereit!';s.classList.add('ok');beep();$('.num').animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:500,easing:'ease-out'})},7000)}
+// Schriller Küchen-Piepser: einmal piep-piep-piep, wenn die Bestellung fertig ist
+function beep(){try{const a=new AudioContext(),t=a.currentTime+.05,g=a.createGain();g.gain.setValueAtTime(0,t-.04);g.connect(a.destination);a.resume?.();
+  for(let i=0;i<3;i++){const s=t+i*.24;for(const[h,v]of[[2093,1],[2637,.5]]){const o=a.createOscillator(),k=a.createGain();o.type='square';o.frequency.value=h;k.gain.value=v*.6;o.connect(k);k.connect(g);o.start(s);o.stop(s+.16)}
+    g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.12,s+.006);g.gain.setValueAtTime(.12,s+.14);g.gain.linearRampToValueAtTime(0,s+.155)}
+  setTimeout(()=>a.close().catch(()=>{}),1500)}catch(e){}}
 function note(t){$('.note')?.remove();const n=document.createElement('div');n.className='note';n.textContent=t;$('.scr').append(n);later(()=>n.remove(),2600)}
 const DO={exit:close,where,again:start,cash:done,card,pay,ask,back:()=>unveil(),cart:showCart,tomenu:menu,add,
   wo:v=>{wo=v;delete el.dataset.asked;menu()},cat:v=>{cat=+v;list()},
