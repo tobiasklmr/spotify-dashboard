@@ -253,6 +253,8 @@ body.schoner #calm{opacity:0;transition:opacity .9s}
 #beatBox{width:174px;aspect-ratio:1;background:#bbb;overflow:hidden}
 #beatBox canvas{width:100%;height:100%;display:block;image-rendering:pixelated;visibility:hidden}
 #beatBox.on canvas{visibility:visible}
+.sheet #mBtn{width:5.6rem;height:5.6rem;border-radius:1.4rem;background:linear-gradient(160deg,#e8402f,#b81a10);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 .5rem 1.4rem rgba(0,0,0,.3)}
+#mBtn svg{width:3.6rem}
 .btns{display:flex;gap:.6rem;flex-wrap:wrap}
 .note{padding:.9rem 1.1rem;border-radius:.9rem;background:rgba(255,255,255,.07);color:var(--ink)!important}
 .ver{font-size:.8rem!important}
@@ -294,6 +296,7 @@ body.schoner #calm{opacity:0;transition:opacity .9s}
 <div class="sheet" id="eggSheet" hidden><div>
   <h2>Easter Eggs</h2>
   <div style="display:grid;gap:.6rem"><button class="dev" data-egg="MARIO"><span>Super Mario</span><small>10 Sekunden gepiepst</small></button><button class="dev" data-egg="TETRIS"><span>Tetris</span><small>10 Sekunden gepiepst</small></button><button class="dev" data-egg="HALO"><span>Halo</span><small>10 Sekunden gepiepst</small></button><button class="dev" id="beatBtn"><span>Scanner-Rhythmus</span><small>Super Mario · der echte Scanner piepst</small></button></div>
+  <button id="mBtn" aria-label="Burger-Kiosk öffnen"><svg viewBox="0 0 64 60"><path d="M9 55C10 24 15 9 21 9s10 13 11 34C33 22 37 9 43 9s11 15 12 46" fill="none" stroke="#ffbc0d" stroke-width="8.5"/></svg></button>
   <div class="btns"><button class="btn ghost" id="closeEgg">Schließen</button></div>
 </div></div>
 
@@ -304,7 +307,7 @@ body.schoner #calm{opacity:0;transition:opacity .9s}
 
 <script>
 {
-const VERSION='2.21 · 22.12.2026';
+const VERSION='2.22 · 22.12.2026';
 const $=s=>document.querySelector(s);
 // Text nur schreiben, wenn er sich ändert: jedes Schreiben lässt den Browser die Umgebung neu zeichnen
 const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
@@ -1403,6 +1406,8 @@ const Beat={CODES:'1fce7f10594117455d17435d17595d1041411fd57f000300154e120c8c4b0
 $('#beatBtn').addEventListener('click',()=>Beat.start());
 $('#beat').addEventListener('click',()=>Beat.close());
 $('#eggBtn').addEventListener('click',()=>$('#eggSheet').hidden=false);
+// Burger-Kiosk: wird erst beim Antippen geladen
+$('#mBtn').addEventListener('click',async()=>{try{const m=await import('./kiosk.js?v='+VERSION.split(' ')[0]);Egg.stop();$('#eggSheet').hidden=true;m.open()}catch(e){console.warn(e);toast('Der Kiosk konnte nicht geladen werden')}});
 $('#closeEgg').addEventListener('click',()=>$('#eggSheet').hidden=true);
 $('#eggSheet').addEventListener('click',e=>{if(e.target.id==='eggSheet')$('#eggSheet').hidden=true});
 for(const b of document.querySelectorAll('[data-egg]'))b.addEventListener('click',()=>Egg.id===b.dataset.egg?Egg.stop():Egg.play(b.dataset.egg,10));
