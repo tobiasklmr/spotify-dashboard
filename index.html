@@ -241,6 +241,10 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
 .uri code{flex:1;overflow-wrap:anywhere;font-size:.9rem;user-select:text}
 .btn{padding:.9rem 1.4rem;border-radius:999px;font-weight:700;background:var(--acc);color:#120c08;min-height:2.75rem}
 .btn.ghost{background:rgba(255,255,255,.1);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+#saver{position:fixed;inset:0;z-index:50;background:#0b0908;opacity:0;transition:opacity .6s;touch-action:none}
+#saver.on{opacity:1;transition:opacity 2.5s}
+body.schoner #calm{opacity:0;transition:opacity .9s}
+#saver canvas{width:100%;height:100%;display:block}
 #beat{position:fixed;inset:0;z-index:60;background:#fff;color:#1a1512;display:grid;place-content:center;justify-items:center;gap:2rem;text-align:center;padding:2rem}
 #beat[hidden]{display:none}
 #beat h2{margin:0;font-size:2rem;font-weight:800;min-height:2.4em;display:grid;align-items:end}
@@ -293,13 +297,14 @@ header{display:flex;align-items:flex-start;justify-content:space-between;gap:1re
   <div class="btns"><button class="btn ghost" id="closeEgg">Schließen</button></div>
 </div></div>
 
+<div id="saver" aria-hidden="true" hidden><canvas></canvas></div>
 <div id="beat" hidden><h2 id="beatTop"></h2><div id="beatBox"><canvas width="29" height="29"></canvas></div><p id="beatMsg"></p></div>
 
 <div id="toast" class="glass" role="status"></div>
 
 <script>
 {
-const VERSION='2.20 · 17.12.2026';
+const VERSION='2.21 · 22.12.2026';
 const $=s=>document.querySelector(s);
 // Text nur schreiben, wenn er sich ändert: jedes Schreiben lässt den Browser die Umgebung neu zeichnen
 const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
@@ -644,9 +649,9 @@ function setDev(d){put('#devName span',d?dname(d):'Gerät wählen');
    des letzten Covers. Bewusst ohne Blitzen und schnelle Bewegung, weil das Gerät immer im Augenwinkel steht. */
 const Calm={on:false,raf:0,gl:null,n:0,
   FS:`#version 300 es
-precision highp float;uniform float T;uniform vec3 A,B,C;uniform float R;out vec4 o;
+precision highp float;uniform float T;uniform vec3 A,B,C;uniform vec2 O;uniform float K,Y,E;out vec4 o;
 float sm(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
-vec2 at(float a,float b,float f,float r){return r*vec2(sin(T*a+f)+.35*sin(T*b*.7+f*2.),cos(T*b+f*1.3)+.3*sin(T*a*.6+f));}
+vec2 at(float a,float b,float f,float r){return r*vec2(sin(T*a+f)+.35*sin(T*b*.7+f*2.),Y*(cos(T*b+f*1.3)+.3*sin(T*a*.6+f)));}
 vec2 P0,P1,P2,P3;
 float ln(vec2 p){return sqrt(dot(p,p)+.012);}
 float D(vec2 p){float d=ln(p-P0)-.47;d=sm(d,ln(p-P1)-.315,.34);d=sm(d,ln(p-P2)-.255,.3);d=sm(d,ln(p-P3)-.175,.26);
@@ -654,11 +659,11 @@ float D(vec2 p){float d=ln(p-P0)-.47;d=sm(d,ln(p-P1)-.315,.34);d=sm(d,ln(p-P2)-.
 vec3 L(vec2 p){vec2 a=p-at(.11,.083,.4,.5),b=p-at(.073,.12,2.7,.55),c=p-at(.094,.067,4.6,.5);
   vec3 s=A*exp(-dot(a,a)*4.6)+B*exp(-dot(b,b)*4.)+C*exp(-dot(c,c)*4.4);return s/(1.+.55*max(max(s.r,s.g),s.b));}
 float H(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
-void main(){vec2 p=(gl_FragCoord.xy/R*2.-1.)*1.24;
+void main(){vec2 p=(gl_FragCoord.xy-O)*K;
   P0=at(.061,.047,0.,.13);P1=at(.089,.071,2.1,.4);P2=at(.077,.098,4.3,.47);P3=at(.113,.085,5.6,.56);
-  float d=D(p),e=.004,px=2.6/R;vec2 g=vec2(D(p+vec2(e,0))-d,D(p+vec2(0,e))-d)/e;
+  float d=D(p),e=.004,px=K*1.05;vec2 g=vec2(D(p+vec2(e,0))-d,D(p+vec2(0,e))-d)/e;
   // Schein und weicher Schatten um die Tropfen
-  float edge=smoothstep(1.24,.8,length(p));
+  float edge=max(E,smoothstep(1.24,.8,length(p)));
   float sh=.34*smoothstep(.2,-.1,D(p+vec2(-.015,.09)));
   vec3 au=L(p)*.17*exp(-max(d,0.)*3.4)*edge;vec4 q=vec4(au,max(max(au.r,au.g),au.b)*.6);q=q+vec4(0,0,0,sh*edge)*(1.-q.a);
   float m=smoothstep(px,-px,d);
@@ -672,29 +677,59 @@ void main(){vec2 p=(gl_FragCoord.xy/R*2.-1.)*1.24;
     vec3 col=c*(.36+.3*(1.-h)+.1*t)+tint*rim*.8+s*.8;float al=clamp(.14+.62*max(max(c.r,c.g),c.b)+rim*.8+s*.8,0.,1.);
     q=mix(q,vec4(min(col,vec3(al)),al),m);}
   q.rgb+=(H(gl_FragCoord.xy)-.5)/255.;o=q;}`,
-  init(){const cv=$('#calm'),g=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});if(!g)return;
+  // Ein Glas-Bild auf der Leinwand cv; liefert null, wenn die Grafikkarte nicht mitspielt
+  make(cv,w,h,lost,back){const g=cv.getContext('webgl2',{alpha:true,premultipliedAlpha:true,antialias:false,depth:false,powerPreference:'low-power'});if(!g)return null;
     const P=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,'#version 300 es\nin vec2 p;void main(){gl_Position=vec4(p*2.-1.,0,1);}'],[g.FRAGMENT_SHADER,Calm.FS]]){const x=g.createShader(t);g.shaderSource(x,s);g.compileShader(x);g.attachShader(P,x)}
-    g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS)){if(!g.isContextLost())console.error('Ruhebild: '+[...g.getAttachedShaders(P)].map(x=>g.getShaderInfoLog(x)).join(' '));return}
+    g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS)){if(!g.isContextLost())console.error('Ruhebild: '+[...g.getAttachedShaders(P)].map(x=>g.getShaderInfoLog(x)).join(' '));return null}
     g.useProgram(P);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([0,0,2,0,0,2]),g.STATIC_DRAW);const l=g.getAttribLocation(P,'p');g.enableVertexAttribArray(l);g.vertexAttribPointer(l,2,g.FLOAT,false,0,0);
-    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();Calm.gl=null;cover.classList.remove('calm')},{once:true});
-    cv.addEventListener('webglcontextrestored',()=>{Calm.init();if(Calm.on)cover.classList.toggle('calm',!!Calm.gl)},{once:true});
-    cv.width=cv.height=Calm.Q;g.viewport(0,0,Calm.Q,Calm.Q);
-    const U=k=>g.getUniformLocation(P,k);g.uniform1f(U('R'),Calm.Q);Calm.U={T:U('T'),c:[U('A'),U('B'),U('C')]};Calm.gl=g;Calm.key=''},
+    cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost()},{once:true});cv.addEventListener('webglcontextrestored',back,{once:true});
+    cv.width=w;cv.height=h;g.viewport(0,0,w,h);const U={};for(const k of'TABCOKYE')U[k]=g.getUniformLocation(P,k);return{g,U,key:''}},
+  // x,y = Mitte (von unten), k = Weltmaß je Bildpunkt, s = Streckung der Bahnen in die Höhe, e = 1: Schein nicht am Rand ausblenden
+  place({g,U},x,y,k,s,e){g.uniform2f(U.O,x,y);g.uniform1f(U.K,k);g.uniform1f(U.Y,s);g.uniform1f(U.E,e)},
+  init(){Calm.gl=Calm.make($('#calm'),Calm.Q,Calm.Q,()=>{Calm.gl=null;cover.classList.remove('calm')},()=>{Calm.init();if(Calm.on)cover.classList.toggle('calm',!!Calm.gl)});
+    if(Calm.gl)Calm.place(Calm.gl,Calm.Q/2,Calm.Q/2,2.48/Calm.Q,1,0)},
+  time:()=>(Calm.t0??=Math.random()*600)+performance.now()/1000,
   Q:560,MS:42,
   // Farben: Akzent des letzten Covers und zwei Nachbartöne
-  tint(){const a=getComputedStyle(document.documentElement).getPropertyValue('--acc');if(a===Calm.key)return;Calm.key=a;
+  tint(G=Calm.gl){const a=getComputedStyle(document.documentElement).getPropertyValue('--acc');if(a===G.key)return;G.key=a;
     const x=new OffscreenCanvas(3,1).getContext('2d',{willReadFrequently:true});['l c h','calc(l*.86) calc(c*1.1) calc(h + 48)','calc(l*.8) calc(c*1.15) calc(h - 55)'].forEach((f,i)=>{x.fillStyle=`oklch(from ${a} ${f})`;x.fillRect(i,0,1,1)});
-    const d=x.getImageData(0,0,3,1).data;Calm.U.c.forEach((u,i)=>Calm.gl.uniform3f(u,d[i*4]/255,d[i*4+1]/255,d[i*4+2]/255))},
-  draw(t){const g=Calm.gl;g.uniform1f(Calm.U.T,t);g.drawArrays(g.TRIANGLES,0,3)},
+    const d=x.getImageData(0,0,3,1).data;['A','B','C'].forEach((u,i)=>G.g.uniform3f(G.U[u],d[i*4]/255,d[i*4+1]/255,d[i*4+2]/255))},
+  draw({g,U}=Calm.gl){g.uniform1f(U.T,Calm.time());g.drawArrays(g.TRIANGLES,0,3)},
   step(){if(!Calm.on)return;
     // 20 Bilder/s reichen bei diesem Tempo (rund 1 Bildpunkt pro Schritt); weggescrollt oder verdeckt wird gar nicht gerechnet
-    const away=!Calm.gl||document.hidden||scrollY>cover.offsetTop+cover.offsetHeight*1.12;
+    const away=!Calm.gl||document.hidden||Saver.full||scrollY>cover.offsetTop+cover.offsetHeight*1.12;
     Calm.to=setTimeout(()=>Calm.raf=requestAnimationFrame(Calm.step),away?400:Calm.MS);if(away)return;
-    if(Calm.n++%20===0)Calm.tint();Calm.draw(Calm.t0+performance.now()/1000)},
+    if(Calm.n++%20===0)Calm.tint();Calm.draw()},
   start(){clearTimeout(Calm.off);if(Calm.on){cover.classList.add('idle','calm');document.body.classList.add('ruhe');return}Calm.on=true;if(!Calm.gl)Calm.init();if(!Calm.gl){Calm.on=false;cover.classList.remove('calm');return}
-    Calm.t0??=Math.random()*600;Calm.tint();Calm.draw(Calm.t0+performance.now()/1000);cover.classList.add('idle','calm');document.body.classList.add('ruhe');
+    Calm.tint();Calm.draw();cover.classList.add('idle','calm');document.body.classList.add('ruhe');
     if(!REDUCE.matches)Calm.step()},
   stop(){cover.classList.remove('idle','calm');document.body.classList.remove('ruhe');if(!Calm.on)return;Calm.off=setTimeout(()=>{Calm.on=false;clearTimeout(Calm.to);cancelAnimationFrame(Calm.raf)},500)}};
+/* ---------- Bildschirmschoner ----------
+   Läuft 10 Minuten nichts (aus oder pausiert) und niemand bedient das Gerät, wachsen die Glastropfen vom Cover aus auf den ganzen Schirm.
+   Berühren, Tastatur, Scanner oder neue Musik beenden ihn; die erste Berührung löst sonst nichts aus. */
+const Saver={WAIT:600000,GROW:5000,MS:30,on:false,full:false,last:Date.now(),G:null,
+  check(){
+    if(S.st&&!S.st.idle&&S.st.playing){Saver.last=Date.now();return Saver.stop()}
+    if(!Saver.on&&!document.hidden&&Beat.grab!==true&&$('#beat').hidden&&Date.now()-Saver.last>=Saver.WAIT)Saver.start()},
+  touch(){Saver.last=Date.now();Saver.stop()},
+  start(){const el=$('#saver'),cv=el.firstElementChild,q=.75,w=Math.round(innerWidth*q),h=Math.round(innerHeight*q);
+    clearTimeout(Saver.off);
+    if(Saver.G&&(cv.width!==w||cv.height!==h)){cv.width=w;cv.height=h;Saver.G.g.viewport(0,0,w,h)}
+    Saver.G||=Calm.make(cv,w,h,()=>{Saver.G=null;Saver.touch()},()=>{});
+    // Leinwand nach einem Grafikfehler ersetzen; diesmal ohne Schoner, in 10 Minuten der nächste Versuch
+    if(!Saver.G){cv.replaceWith(document.createElement('canvas'));Saver.last=Date.now();return}
+    const c=cover.getBoundingClientRect();
+    Saver.on=true;Saver.q=q;Saver.n=0;Saver.from=[(c.left+c.width/2)*q,(innerHeight-c.top-c.height/2)*q,2/c.width/q,1];Saver.to=[w/2,h/2,1.74/w,1.5];Saver.t=performance.now();
+    el.hidden=false;void el.offsetWidth;el.classList.add('on');document.body.classList.add('schoner');Saver.step()},
+  step(){if(!Saver.on||!Saver.G)return;
+    const a=REDUCE.matches?1:Math.min(1,(performance.now()-Saver.t)/Saver.GROW),e=a*a*a*(a*(a*6-15)+10),F=Saver.from,Z=Saver.to,m=i=>F[i]+(Z[i]-F[i])*e;
+    if(a>.5)Saver.full=true;
+    if(!document.hidden){Calm.place(Saver.G,m(0),m(1),F[2]*(Z[2]/F[2])**e,m(3),e);if(Saver.n++%30===0)Calm.tint(Saver.G);Calm.draw(Saver.G)}
+    if(!REDUCE.matches||a<1)Saver.to2=setTimeout(()=>requestAnimationFrame(Saver.step),document.hidden?400:a<1?0:Saver.MS)},
+  stop(){if(!Saver.on)return;Saver.on=Saver.full=false;clearTimeout(Saver.to2);const el=$('#saver');el.classList.remove('on');document.body.classList.remove('schoner');
+    // bleibt beim Ausblenden noch kurz oben liegen und fängt die Berührung ab
+    Saver.off=setTimeout(()=>el.hidden=true,700)}};
+for(const t of['pointerdown','pointermove','keydown','wheel'])addEventListener(t,()=>Saver.touch(),{capture:true,passive:true});
 function render(){
   const st=S.st;if(!st)return;
   $('#resumeBtn').hidden=!st.idle;
@@ -749,7 +784,7 @@ function progress(){
 }
 // Balken und Knopf liegen auf eigenen Ebenen und werden nur verschoben, das kostet fast nichts
 // Zweimal pro Sekunde, genau wenn die Anzeige umspringt
-function tick(){progress();setTimeout(tick,S.st?.playing?505-pos()%500:500)}
+function tick(){progress();Saver.check();setTimeout(tick,S.st?.playing?505-pos()%500:500)}
 let barW=0;const barSize=()=>barW=$('#bar').clientWidth;const fit=()=>document.documentElement.style.setProperty('--vh',innerHeight+'px');addEventListener('resize',()=>{fit();barSize();progress()});
 function showPos(p,d){const f=d?p/d:0;if(!barW)barSize();
   const x=Math.round(f*barW*devicePixelRatio)/devicePixelRatio;
@@ -780,7 +815,7 @@ async function poll(){
 let pt;
 function schedule(){
   clearTimeout(pt);const st=S.st;
-  let d=!S.b?6000:!st||st.idle?20000:!st.playing?10000:3000;
+  let d=!S.b?6000:!st||st.idle?(Saver.on?8000:20000):!st.playing?(Saver.on?8000:10000):3000;
   if(st&&!st.idle&&st.playing){const rem=st.dur-pos();if(rem<=0)d=1500;else if(rem<d)d=rem+500}
   pt=setTimeout(async()=>{await poll();schedule()},d);
 }
