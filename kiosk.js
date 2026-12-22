@@ -1,5 +1,5 @@
 // Easter Egg: nachgebauter Burger-Kiosk. Reiner Spaß – es wird nichts bestellt, nichts bezahlt und nichts gesendet.
-export const V='2.25'; // muss zur VERSION in index.html passen
+export const V='2.26'; // muss zur VERSION in index.html passen
 /* ---------- Zeichnungen (alles SVG, keine Fremdbilder) ---------- */
 const M=(c='#ffbc0d')=>`<path d="M9 55C10 24 15 9 21 9s10 13 11 34C33 22 37 9 43 9s11 15 12 46" fill="none" stroke="${c}" stroke-width="8.5" stroke-linecap="butt"/>`;
 const logo=c=>`<svg viewBox="0 0 64 60" aria-hidden="true">${M(c)}</svg>`;
@@ -186,11 +186,12 @@ function card(){screen('pay',`<h2>Fantasiekarte hinhalten</h2><div class="term">
 function done(){nr=10+Math.floor(Math.random()*89);const z=new Date();wait=30;
   screen('done red',`<div><p style="margin:0;font-size:1.3rem;font-weight:600">Deine Nummer</p><div class="num">${nr}</div><span class="stat">Wird zubereitet …</span></div><div class="slot"><div class="bon">${logo('#27251f')}<div><span>${wo}</span><span>${z.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})}</span></div><hr>${cart.map(i=>`<div><span>${i.q}× ${i.name}</span><span>${eur(i.p*i.q)}</span></div>`).join('')}<hr><div><b>Summe</b><b>${eur(sum())}</b></div><div><span>Bezahlt</span><span>€ 0,00</span></div><hr>Das war nur Spaß. Es wurde nichts bestellt, der Hunger ist aber echt.</div></div><button class="go" data-a="again" style="color:#27251f;width:min(27rem,84vw)">Neue Bestellung</button>`);
   later(()=>{const s=$('.stat');s.textContent='Abholbereit!';s.classList.add('ok');beep();$('.num').animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:500,easing:'ease-out'})},7000)}
-// Schriller Küchen-Piepser: einmal piep-piep-piep, wenn die Bestellung fertig ist
-function beep(){try{const a=new AudioContext(),t=a.currentTime+.35,g=a.createGain();g.gain.setValueAtTime(0,t-.04);g.connect(a.destination);a.resume?.();
-  for(let i=0;i<3;i++){const s=t+i*.24;for(const[h,v]of[[2093,1],[2637,.5]]){const o=a.createOscillator(),k=a.createGain();o.type='square';o.frequency.value=h;k.gain.value=v*.6;o.connect(k);k.connect(g);o.start(s);o.stop(s+.16)}
-    g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(.12,s+.006);g.gain.setValueAtTime(.12,s+.14);g.gain.linearRampToValueAtTime(0,s+.155)}
-  setTimeout(()=>a.close().catch(()=>{}),2500)}catch(e){}}
+// Küchen-Alarm wie an der Fritteuse: eine schnelle Serie auf einer einzigen, schrillen Tonhöhe, wie aus einem kleinen Piezo-Summer
+const LOUD=.6,BEEPS=6;
+function beep(){try{const a=new AudioContext(),t=a.currentTime+.35,g=a.createGain(),o=a.createOscillator();
+  o.type='square';o.frequency.value=2050;o.connect(g);g.connect(a.destination);a.resume?.();g.gain.setValueAtTime(0,t-.3);
+  for(let i=0;i<BEEPS;i++){const s=t+i*.22;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(LOUD,s+.003);g.gain.setValueAtTime(LOUD,s+.12);g.gain.linearRampToValueAtTime(0,s+.126)}
+  o.start(t-.3);o.stop(t+BEEPS*.22);setTimeout(()=>a.close().catch(()=>{}),3200)}catch(e){}}
 function note(t){$('.note')?.remove();const n=document.createElement('div');n.className='note';n.textContent=t;$('.scr').append(n);later(()=>n.remove(),2600)}
 const DO={exit:close,where,again:start,cash:done,card,pay,ask,back:()=>unveil(),cart:showCart,tomenu:menu,add,
   wo:v=>{wo=v;delete el.dataset.asked;menu()},cat:v=>{cat=+v;list()},
