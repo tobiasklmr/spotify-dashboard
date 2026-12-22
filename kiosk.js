@@ -137,8 +137,9 @@ const CSS=`
 #mk .stat{display:inline-block;background:rgba(255,255,255,.18);padding:.6rem 1.4rem;border-radius:99px;font-weight:700;font-size:1.2rem}
 #mk .stat.ok{background:#ffbc0d;color:#27251f}
 #mk .slot{width:min(27rem,84vw);overflow:hidden;padding-top:.5rem;border-top:.7rem solid #174a2a;border-radius:.5rem;align-self:start;max-height:100%}
-#mk .bon{background:#fffdf6;color:#27251f;padding:1.4rem 1.5rem 1.8rem;font:500 1rem/1.5 ui-monospace,Menlo,monospace;text-align:left;animation:mkbon 2.4s steps(26) both;clip-path:polygon(0 0,100% 0,100% calc(100% - .6rem),95% 100%,90% calc(100% - .6rem),85% 100%,80% calc(100% - .6rem),75% 100%,70% calc(100% - .6rem),65% 100%,60% calc(100% - .6rem),55% 100%,50% calc(100% - .6rem),45% 100%,40% calc(100% - .6rem),35% 100%,30% calc(100% - .6rem),25% 100%,20% calc(100% - .6rem),15% 100%,10% calc(100% - .6rem),5% 100%,0 calc(100% - .6rem))}
-@keyframes mkbon{from{transform:translateY(-101%)}to{transform:none}}
+#mk .bon{background:#fffdf6;color:#27251f;padding:1.4rem 1.5rem 1.8rem;font:500 1rem/1.5 ui-monospace,Menlo,monospace;text-align:left;position:relative;margin-bottom:.7rem;will-change:transform;animation:mkbon 1.9s cubic-bezier(.35,.05,.25,1) .4s both}
+#mk .bon::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:.7rem;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0h20L10 10z' fill='%23fffdf6'/%3E%3C/svg%3E") 0 0/5% 100%}
+@keyframes mkbon{from{transform:translate3d(0,calc(-100% - 1rem),0)}to{transform:translate3d(0,0,0)}}
 #mk .bon div{display:flex;justify-content:space-between;gap:1rem}#mk .bon hr{border:0;border-top:2px dashed #b9ae97;margin:.7rem 0}#mk .bon svg{width:3.4rem;margin:0 auto .5rem}
 #mk .note{position:absolute;left:50%;bottom:9rem;transform:translateX(-50%);z-index:12;background:#27251f;color:#fff;font-weight:600;padding:1rem 1.5rem;border-radius:1.2rem;width:max-content;max-width:86%;text-align:center;animation:mkup .3s}
 #mk .shake{animation:mkshake .45s}
