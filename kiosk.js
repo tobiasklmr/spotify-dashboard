@@ -1,5 +1,5 @@
 // Easter Egg: nachgebauter Burger-Kiosk. Reiner Spaß – es wird nichts bestellt, nichts bezahlt und nichts gesendet.
-export const V='2.26'; // muss zur VERSION in index.html passen
+export const V='2.27'; // muss zur VERSION in index.html passen
 /* ---------- Zeichnungen (alles SVG, keine Fremdbilder) ---------- */
 const M=(c='#ffbc0d')=>`<path d="M9 55C10 24 15 9 21 9s10 13 11 34C33 22 37 9 43 9s11 15 12 46" fill="none" stroke="${c}" stroke-width="8.5" stroke-linecap="butt"/>`;
 const logo=c=>`<svg viewBox="0 0 64 60" aria-hidden="true">${M(c)}</svg>`;
@@ -186,12 +186,12 @@ function card(){screen('pay',`<h2>Fantasiekarte hinhalten</h2><div class="term">
 function done(){nr=10+Math.floor(Math.random()*89);const z=new Date();wait=30;
   screen('done red',`<div><p style="margin:0;font-size:1.3rem;font-weight:600">Deine Nummer</p><div class="num">${nr}</div><span class="stat">Wird zubereitet …</span></div><div class="slot"><div class="bon">${logo('#27251f')}<div><span>${wo}</span><span>${z.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})}</span></div><hr>${cart.map(i=>`<div><span>${i.q}× ${i.name}</span><span>${eur(i.p*i.q)}</span></div>`).join('')}<hr><div><b>Summe</b><b>${eur(sum())}</b></div><div><span>Bezahlt</span><span>€ 0,00</span></div><hr>Das war nur Spaß. Es wurde nichts bestellt, der Hunger ist aber echt.</div></div><button class="go" data-a="again" style="color:#27251f;width:min(27rem,84vw)">Neue Bestellung</button>`);
   later(()=>{const s=$('.stat');s.textContent='Abholbereit!';s.classList.add('ok');beep();$('.num').animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:500,easing:'ease-out'})},7000)}
-// Küchen-Alarm wie an der Fritteuse: eine schnelle Serie auf einer einzigen, schrillen Tonhöhe, wie aus einem kleinen Piezo-Summer
-const LOUD=.6,BEEPS=6;
-function beep(){try{const a=new AudioContext(),t=a.currentTime+.35,g=a.createGain(),o=a.createOscillator();
-  o.type='square';o.frequency.value=2050;o.connect(g);g.connect(a.destination);a.resume?.();g.gain.setValueAtTime(0,t-.3);
-  for(let i=0;i<BEEPS;i++){const s=t+i*.22;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(LOUD,s+.003);g.gain.setValueAtTime(LOUD,s+.12);g.gain.linearRampToValueAtTime(0,s+.126)}
-  o.start(t-.3);o.stop(t+BEEPS*.22);setTimeout(()=>a.close().catch(()=>{}),3200)}catch(e){}}
+// Fritteusen-Ton: zwei Töne im schnellen Wechsel (Fis6 und H5), fünf, dann nach einer Pause noch drei; - = Pause
+const LOUD=.6,TUNE='FHFHF-------FHF',UNIT=.145;
+function beep(){try{const a=new AudioContext(),t=a.currentTime+.35,g=a.createGain();g.connect(a.destination);a.resume?.();g.gain.setValueAtTime(0,t-.3);
+  [...TUNE].forEach((n,i)=>{if(n==='-')return;const s=t+i*UNIT,e=s+UNIT*.9,o=a.createOscillator();o.type='square';o.frequency.value=n==='F'?1480:988;o.connect(g);o.start(s);o.stop(e+.01);
+    g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(LOUD,s+.004);g.gain.setValueAtTime(LOUD,e-.006);g.gain.linearRampToValueAtTime(0,e)});
+  setTimeout(()=>a.close().catch(()=>{}),3500)}catch(e){}}
 function note(t){$('.note')?.remove();const n=document.createElement('div');n.className='note';n.textContent=t;$('.scr').append(n);later(()=>n.remove(),2600)}
 const DO={exit:close,where,again:start,cash:done,card,pay,ask,back:()=>unveil(),cart:showCart,tomenu:menu,add,
   wo:v=>{wo=v;delete el.dataset.asked;menu()},cat:v=>{cat=+v;list()},
