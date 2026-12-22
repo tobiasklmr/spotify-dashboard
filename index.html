@@ -307,7 +307,7 @@ body.schoner #calm{opacity:0;transition:opacity .9s}
 
 <script>
 {
-const VERSION='2.24 · 22.12.2026';
+const VERSION='2.25 · 22.12.2026';
 const $=s=>document.querySelector(s);
 // Text nur schreiben, wenn er sich ändert: jedes Schreiben lässt den Browser die Umgebung neu zeichnen
 const put=(q,t)=>{const e=$(q);if(e.textContent!==t)e.textContent=t};
@@ -1407,7 +1407,9 @@ $('#beatBtn').addEventListener('click',()=>Beat.start());
 $('#beat').addEventListener('click',()=>Beat.close());
 $('#eggBtn').addEventListener('click',()=>$('#eggSheet').hidden=false);
 // Burger-Kiosk: wird erst beim Antippen geladen
-$('#mBtn').addEventListener('click',async()=>{try{const m=await import('./kiosk.js?v='+VERSION.split(' ')[0]);Egg.stop();$('#eggSheet').hidden=true;m.open()}catch(e){console.warn(e);toast('Der Kiosk konnte nicht geladen werden')}});
+$('#mBtn').addEventListener('click',async()=>{try{const v=VERSION.split(' ')[0];let m=await import('./kiosk.js?v='+v);
+  // Kurz nach einem Update liefert GitHub manchmal noch die alte Datei: dann frisch holen
+  if(m.V!==v)m=await import('./kiosk.js?v='+v+'&n='+Date.now()).catch(()=>m);Egg.stop();$('#eggSheet').hidden=true;m.open()}catch(e){console.warn(e);toast('Der Kiosk konnte nicht geladen werden')}});
 $('#closeEgg').addEventListener('click',()=>$('#eggSheet').hidden=true);
 $('#eggSheet').addEventListener('click',e=>{if(e.target.id==='eggSheet')$('#eggSheet').hidden=true});
 for(const b of document.querySelectorAll('[data-egg]'))b.addEventListener('click',()=>Egg.id===b.dataset.egg?Egg.stop():Egg.play(b.dataset.egg,10));
