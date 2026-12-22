@@ -1,5 +1,5 @@
 // Easter Egg: nachgebauter Burger-Kiosk. Reiner Spaß – es wird nichts bestellt, nichts bezahlt und nichts gesendet.
-export const V='2.27'; // muss zur VERSION in index.html passen
+export const V='2.28'; // muss zur VERSION in index.html passen
 /* ---------- Zeichnungen (alles SVG, keine Fremdbilder) ---------- */
 const M=(c='#ffbc0d')=>`<path d="M9 55C10 24 15 9 21 9s10 13 11 34C33 22 37 9 43 9s11 15 12 46" fill="none" stroke="${c}" stroke-width="8.5" stroke-linecap="butt"/>`;
 const logo=c=>`<svg viewBox="0 0 64 60" aria-hidden="true">${M(c)}</svg>`;
@@ -182,7 +182,7 @@ function ask(){if(cart.some(i=>i.menu||i.k==='fries')||el.dataset.asked)return p
   veil(`<div class="big">${pic('fries')}</div><h2>Pommes dazu?</h2><p>Sie schauen dich schon so an.</p><div class="row2"><button class="alt" data-a="pay">Nein, danke</button><button class="go" data-a="yes">Ja, für ${eur(3.2)}</button></div>`)}
 function pay(){screen('pay',`<h2>Wie möchtest du<br>so tun, als ob du zahlst?</h2><div class="two"><button data-a="card"><svg viewBox="0 0 120 90"><rect x="14" y="16" width="92" height="58" rx="9" ${f('che')}/><rect x="14" y="28" width="92" height="12" fill="#27251f"/><rect x="24" y="52" width="26" height="8" rx="3" fill="#fff8e2"/></svg>Mit Karte</button><button data-a="cash"><svg viewBox="0 0 120 90"><circle cx="44" cy="50" r="25" ${f('che')} stroke="#c98a10" stroke-width="3"/><circle cx="76" cy="42" r="25" ${f('che')} stroke="#c98a10" stroke-width="3"/><text x="76" y="54" text-anchor="middle" font-size="34" font-weight="800" fill="#a56d05">€</text></svg>An der Kassa</button></div><button class="alt" data-a="tomenu">Zurück zur Auswahl</button><p class="fun">Nur zum Spaß: Es wird nichts abgebucht.</p>`)}
 function card(){screen('pay',`<h2>Fantasiekarte hinhalten</h2><div class="term"><div>${eur(sum())}</div><i>${'<u></u>'.repeat(9)}</i><span class="kc">${logo('#da291c')}</span></div><p class="fun">Nur zum Spaß: Es wird keine Karte gelesen.</p>`);
-  later(()=>{$('.term div').textContent='Bitte warten …'},1900);later(()=>{$('.term div').innerHTML='Geschmack<br>genehmigt';$('.kc').style.animation='none'},3300);later(done,4500)}
+  later(()=>{$('.term div').textContent='Bitte warten …'},1900);later(paid,3000);later(()=>{$('.term div').innerHTML='Geschmack<br>genehmigt';$('.kc').style.animation='none'},3300);later(done,5200)}
 function done(){nr=10+Math.floor(Math.random()*89);const z=new Date();wait=30;
   screen('done red',`<div><p style="margin:0;font-size:1.3rem;font-weight:600">Deine Nummer</p><div class="num">${nr}</div><span class="stat">Wird zubereitet …</span></div><div class="slot"><div class="bon">${logo('#27251f')}<div><span>${wo}</span><span>${z.toLocaleTimeString('de-AT',{hour:'2-digit',minute:'2-digit'})}</span></div><hr>${cart.map(i=>`<div><span>${i.q}× ${i.name}</span><span>${eur(i.p*i.q)}</span></div>`).join('')}<hr><div><b>Summe</b><b>${eur(sum())}</b></div><div><span>Bezahlt</span><span>€ 0,00</span></div><hr>Das war nur Spaß. Es wurde nichts bestellt, der Hunger ist aber echt.</div></div><button class="go" data-a="again" style="color:#27251f;width:min(27rem,84vw)">Neue Bestellung</button>`);
   later(()=>{const s=$('.stat');s.textContent='Abholbereit!';s.classList.add('ok');beep();$('.num').animate([{transform:'none'},{transform:'scale(1.12)'},{transform:'none'}],{duration:500,easing:'ease-out'})},7000)}
@@ -192,6 +192,11 @@ function beep(){try{const a=new AudioContext(),t=a.currentTime+.35,g=a.createGai
   [...TUNE].forEach((n,i)=>{if(n==='-')return;const s=t+i*UNIT,e=s+UNIT*.9,o=a.createOscillator();o.type='square';o.frequency.value=n==='F'?1480:988;o.connect(g);o.start(s);o.stop(e+.01);
     g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(LOUD,s+.004);g.gain.setValueAtTime(LOUD,e-.006);g.gain.linearRampToValueAtTime(0,e)});
   setTimeout(()=>a.close().catch(()=>{}),3500)}catch(e){}}
+// Bezahl-Ton: kurzes D6, dann glockiges D7. Selbst erzeugt, je Teilton [Start s, Hz, Stärke, Ausklingzeit s]
+const PAID=[[0,1175,.15,.033],[0,587,.03,.029],[.142,2350,.075,.03],[.142,2350,.082,.2],[.142,9312,.036,.045],[.142,1174,.012,.22]];
+function paid(){try{const a=new AudioContext(),t=a.currentTime+.3;a.resume?.();
+  for(const[d,h,v,k]of PAID){const o=a.createOscillator(),g=a.createGain(),s=t+d;o.frequency.value=h;g.gain.setValueAtTime(0,s);g.gain.linearRampToValueAtTime(v*3.4,s+.003);g.gain.setTargetAtTime(0,s+.003,k);o.connect(g);g.connect(a.destination);o.start(s);o.stop(s+.02+k*7)}
+  setTimeout(()=>a.close().catch(()=>{}),2600)}catch(e){}}
 function note(t){$('.note')?.remove();const n=document.createElement('div');n.className='note';n.textContent=t;$('.scr').append(n);later(()=>n.remove(),2600)}
 const DO={exit:close,where,again:start,cash:done,card,pay,ask,back:()=>unveil(),cart:showCart,tomenu:menu,add,
   wo:v=>{wo=v;delete el.dataset.asked;menu()},cat:v=>{cat=+v;list()},
